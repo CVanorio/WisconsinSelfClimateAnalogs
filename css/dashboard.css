@@ -1,0 +1,958 @@
+/* Wisconsin Climate Analogs -- self-analog dashboard
+   Prototype. No build step, no dependencies.
+
+   Color tokens mirror js/theme.js. Warm (#C2410C) and dry (#A16207) are
+   indistinguishable under deuteranopia, so they never appear together: warm/cool
+   is the temperature pair, cool/dry is the precipitation pair, and only one
+   measure is on screen at a time. Neither hue is used for page chrome. */
+
+:root {
+  --warm: #c2410c;
+  --cool: #0a7ea4;
+  --dry: #a16207;
+  --neutral: #aeb7bd; /* the diverging midpoint -- a real gray, not a near-white,
+                         or the bars nearest zero disappear against the card */
+  --track: #edf0f2;
+  --grid: #e0e5e8;
+
+  --surface: #ffffff;
+  /* A light gray the cards sit on top of. The cards are pure white and carry
+     every chart, so the page has to read as behind them: too close a value and
+     the card borders do all the work and the layout flattens into one sheet
+     with lines drawn on it. Too dark and the page competes with the data. */
+  --page: #e0e6ec;
+  /* Text is near-black across the board. Hierarchy is carried by weight and
+     size, not by fading text out -- gray type reads as disabled and costs
+     contrast for no gain. --ink-3 is the one step down, reserved for axis ticks,
+     and it is still a dark gray rather than a light one. */
+  --ink: #0a0d10;
+  --ink-2: #121619;
+  --ink-3: #333c44;
+  --line: #c2ccd3;
+
+  /* neutral page accent -- deliberately not a data hue */
+  --accent: #002fa3;
+
+  --radius: 8px;
+  --shadow: 0 1px 2px rgba(16, 24, 32, 0.07), 0 6px 19px rgba(16, 24, 32, 0.085);
+
+  --font: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 17px;
+  line-height: 1.5;
+}
+
+/* The dashboard is a single screen: everything fits without scrolling, so the
+   three charts can be read together. The charts measure their own boxes, so the
+   grid simply takes whatever height is left after the fixed chrome.
+   Deliberately wide with slim gutters -- 131 bars need every pixel of
+   horizontal room they can get. */
+.app {
+  max-width: 1800px;
+  height: 100%;
+  margin: 0 auto;
+  padding: 16px 16px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  overflow: hidden;
+}
+
+/* ---------------------------------------------------------------- header -- */
+
+.app-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+  flex: none;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.app-title h1 {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.app-title p {
+  margin: 2px 0 0;
+  color: var(--ink-2);
+  font-size: 15.5px;
+}
+
+.link-button {
+  flex: none;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--accent);
+  font: inherit;
+  font-size: 15px;
+  padding: 9px 15px;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.link-button:hover {
+  border-color: var(--accent);
+}
+
+/* -------------------------------------------------------------- headline -- */
+
+.headline {
+  flex: none;
+  margin: 14px 0 12px;
+  font-size: clamp(22px, 2.2vw, 29px);
+  font-weight: 600;
+  line-height: 1.26;
+  letter-spacing: -0.018em;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.headline em {
+  font-style: normal;
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.headline-skeleton {
+  color: var(--ink-3);
+  font-weight: 400;
+}
+
+/* ------------------------------------------------------------------ grid -- */
+
+.grid {
+  display: grid;
+  /* The hero takes two thirds: 131 bars scale with the width they are given,
+     while the two side charts do not get better past ~440px. */
+  grid-template-columns: minmax(0, 2fr) minmax(340px, 1fr);
+  grid-template-areas:
+    "hero ranked"
+    "hero position";
+  /* 1fr auto, not auto auto: spare height goes to the ranked chart, which has
+     eight rows that want it, rather than being split evenly with the position
+     chart, which is a fixed-height rail and gains nothing from more room. */
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 14px;
+  /* Takes the height left over from the header, headline and controls. The
+     min-height:0 is what lets it actually shrink inside the flex column. */
+  flex: 1;
+  min-height: 0;
+  transition: opacity 140ms ease-out;
+}
+
+/* Hold the previous render while a new county loads -- no skeleton flash,
+   no layout jump. */
+.grid.is-loading {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+.card--hero {
+  grid-area: hero;
+}
+.card--ranked {
+  grid-area: ranked;
+}
+.card--position {
+  grid-area: position;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 14px 18px 12px;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  /* A backstop: if a viewport is short enough that a card still cannot fit its
+     content, clip at the card edge rather than letting rows draw over the next
+     card. The short-viewport media query below is the real fix. */
+  overflow: hidden;
+}
+
+.card-head {
+  flex: none;
+  margin-bottom: 8px;
+  text-align: center;
+}
+
+.card h2 {
+  margin: 0;
+  font-size: 17.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+/* The title carries its own explanation on hover, so it needs to look
+   interactive without looking like a link. */
+.card-title {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: help;
+  border-radius: 4px;
+}
+
+.card-title:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.title-info {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  color: var(--ink-2);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 15px;
+  text-align: center;
+}
+
+.card-title:hover .title-info,
+.card-title:focus-visible .title-info {
+  border-color: var(--ink-2);
+  background: var(--track);
+}
+
+.card-sub {
+  margin: 3px 0 0;
+  font-size: 14.5px;
+  color: var(--ink-2);
+}
+
+.chart-slot {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* If a viewport is short enough that the rows still cannot fit, scroll inside
+   the card rather than clipping rows away. Clipping silently drops matches;
+   scrolling keeps every one of them reachable.
+
+   A flex column, so the rows can take the height left after the legend. Sizing
+   the rows at height:100% instead overflows by exactly the legend's height,
+   because the legend is its sibling, not its parent. */
+.card--ranked .chart-slot {
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+
+.chart-slot svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  /* Dragging across a chart should not paint a text selection over the axis
+     labels -- there is nothing here worth selecting. */
+  user-select: none;
+}
+
+/* The hero chart measures its own box, so it fills the card instead of
+   letterboxing a fixed aspect ratio. */
+.card--hero .chart-slot {
+  min-height: 0;
+  height: 100%;
+}
+
+.card--hero .chart-slot svg {
+  height: 100%;
+}
+
+/* ----------------------------------------------------------- svg classes -- */
+
+.axis-line {
+  stroke: var(--grid);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+
+.zero-line {
+  stroke: var(--ink);
+  stroke-width: 1.25;
+  shape-rendering: crispEdges;
+}
+
+/* The vertical axis, heavier than the gridlines so the frame of the plot is
+   unambiguous once the baseline is no longer centerd. */
+.axis-spine {
+  stroke: var(--ink-2);
+  stroke-width: 1.25;
+  shape-rendering: crispEdges;
+}
+
+.axis-tick {
+  stroke: var(--ink-3);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+
+/* Dashed only for the target-year annotation -- it marks a reference point, not
+   a gridline. Every actual gridline above is a solid hairline. */
+.target-rule {
+  stroke: var(--ink-3);
+  stroke-width: 1;
+  stroke-dasharray: 2 3;
+}
+
+/* Connects a best-match label to its bar so the label is anchored rather than
+   floating above the plot. It has to out-contrast the highlight band it is drawn
+   over -- at gridline weight it disappeared into it -- but stay a hairline so it
+   never reads as another bar. */
+.leader {
+  stroke: var(--ink-3);
+  stroke-width: 1;
+  opacity: 0.55;
+}
+
+/* Behind a best-match bar. Under the diverging ramp a rank-1 bar is nearly
+   neutral, so the highlight cannot be carried by hue. */
+.best-band {
+  fill: var(--track);
+  opacity: 0.85;
+}
+
+.scale-zero {
+  stroke: var(--ink-3);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+
+.tick-text {
+  fill: var(--ink-3);
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.pole-text {
+  fill: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* A halo, not a box: these labels sit inside the plot, over gridlines and next
+   to bars. `paint-order: stroke` draws the surface-colored stroke first and the
+   ink on top, so the glyphs keep a clean edge against whatever is behind them. */
+.annot-text {
+  fill: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  paint-order: stroke;
+  stroke: var(--surface);
+  stroke-width: 3.5px;
+  stroke-linejoin: round;
+}
+
+.annot-text--muted {
+  fill: var(--ink-2);
+  font-weight: 500;
+}
+
+/* Hover targets, not buttons. Nothing here is clickable -- a pointer cursor
+   would promise a selection that does not happen. Keyboard focus still reaches
+   them so the values are not hover-only. */
+.hit {
+  fill: transparent;
+  cursor: default;
+}
+
+.hit:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* ---------------------------------------------------------------- legend -- */
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 0 0 10px;
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+/* The swatch carries the identity so the text can stay in ink and keep its
+   contrast. */
+.legend-item i {
+  width: 15px;
+  height: 10px;
+  border-radius: 2px;
+  flex: none;
+}
+
+/* --------------------------------------------------------- ranked chart -- */
+
+.ranked {
+  display: grid;
+  grid-template-columns: auto minmax(70px, 1fr);
+  align-items: center;
+  column-gap: 16px;
+  row-gap: 3px;
+  font-variant-numeric: tabular-nums;
+  /* Fill the space left after the legend rather than stacking at the top and
+     leaving dead space under the last row. The rows spread; they do not grow. */
+  flex: 1;
+  min-height: 0;
+  align-content: space-evenly;
+}
+
+.ranked-header {
+  display: contents;
+}
+
+.ranked-header span {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 5px;
+}
+
+/* Bridge the column gap so the header rule reads as one line. Without this the
+   last column -- which is blank until a row is highlighted -- carries a detached
+   stub of rule that looks like a rendering error. */
+.ranked-header span:not(:last-child) {
+  margin-right: -16px;
+  padding-right: 16px;
+}
+
+/* Rows are hover targets, not buttons. Nothing in any chart is clickable, so no
+   mark carries a pointer cursor. */
+.ranked-row {
+  display: contents;
+  cursor: default;
+}
+
+.ranked-row > * {
+  padding: 4px 0;
+}
+
+/* The highlight state: the row lifts onto a tinted ground. Rank and difference
+   are not repeated here -- the tooltip carries them. */
+.ranked-row:hover > *,
+.ranked-row:focus-visible > * {
+  background: var(--track);
+}
+
+.ranked-row:focus-visible {
+  outline: none;
+}
+
+.ranked-row.is-best .r-year {
+  font-weight: 700;
+}
+
+.r-year {
+  font-size: 16.5px;
+  font-weight: 500;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.r-track {
+  position: relative;
+  height: 16px;
+  background: var(--track);
+  overflow: hidden;
+  /* A visible right edge: this is where an exact match would reach, and it is
+     the reference the near-full bars are read against. */
+  box-shadow: inset -1px 0 0 var(--ink-3);
+}
+
+/* Every row at full strength. The best match used to sit at opacity 1 while the
+   rest sat at 0.75, which read as a darker shade of the same hue and implied a
+   difference in kind that isn't there: all six are the same measurement, and the
+   bar length already says which is closest. */
+.r-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--r-color, var(--cool));
+}
+
+/* The scale under the rows. Same two-column grid as a row, so the rule lands
+   exactly under the track rather than being nudged into place. */
+.ranked-axis {
+  display: grid;
+  grid-template-columns: auto minmax(70px, 1fr);
+  column-gap: 16px;
+  align-items: start;
+  margin-top: 4px;
+  flex: none;
+}
+
+/* Occupies the year column's width without being seen or read. */
+.r-axis-spacer {
+  visibility: hidden;
+}
+
+.r-axis {
+  position: relative;
+  border-top: 1px solid var(--ink-3);
+  padding-top: 6px;
+  min-height: 30px;
+}
+
+/* Ticks at both ends, so the extent is bounded rather than trailing off. */
+.r-axis::before,
+.r-axis::after {
+  content: "";
+  position: absolute;
+  top: -1px;
+  width: 1px;
+  height: 5px;
+  background: var(--ink-3);
+}
+
+.r-axis::before {
+  left: 0;
+}
+
+.r-axis::after {
+  right: 0;
+}
+
+.r-axis-end {
+  position: absolute;
+  top: 6px;
+  font-size: 12px;
+  line-height: 1.25;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
+.r-axis-far {
+  left: 0;
+}
+
+.r-axis-near {
+  right: 0;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+/* -------------------------------------------------------- position chart -- */
+
+/* Butt caps, not round. A round cap overhangs by half the stroke width, which
+   pushes the colored span past the center tick and the line past its end
+   markers -- it reads as sloppy registration rather than as a deliberate end. */
+/* Thin: it is a scale connecting record low to average to record high, not a
+   bar with a magnitude of its own. */
+.rail-line {
+  stroke: var(--ink-3);
+  stroke-width: 1.5;
+  stroke-linecap: butt;
+}
+
+/* Three marks sit on this rail and they must not read alike: short serifs stop
+   the line at each record, while the average is the tall heavy rule crossing
+   it. Before this the average was the THINNER of the two, which is backwards
+   for the mark carrying the most meaning. */
+.rail-cap {
+  stroke: var(--ink);
+  stroke-width: 2;
+  shape-rendering: crispEdges;
+}
+
+.rail-center {
+  stroke: var(--ink);
+  stroke-width: 2.5;
+  shape-rendering: crispEdges;
+}
+
+.rail-span {
+  stroke-width: 7;
+  stroke-linecap: butt;
+}
+
+.rail-label {
+  fill: var(--ink-2);
+  font-size: 13.5px;
+}
+
+.rail-value {
+  fill: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.rail-target {
+  fill: var(--ink);
+  font-size: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* -------------------------------------------------------------- controls -- */
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 22px;
+  flex: none;
+  margin-top: 12px;
+  padding: 10px 18px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.control {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.control label,
+.control-label {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.control select {
+  font: inherit;
+  font-size: 15px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 7px 11px;
+  min-width: 190px;
+  cursor: pointer;
+}
+
+.control select:focus-visible,
+.segmented button:focus-visible,
+.link-button:focus-visible,
+.button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.segmented {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.segmented button {
+  font: inherit;
+  font-size: 15px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 0;
+  border-right: 1px solid var(--line);
+  padding: 7px 18px;
+  cursor: pointer;
+}
+
+.segmented button:last-child {
+  border-right: 0;
+}
+
+.segmented button[aria-checked="true"] {
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+
+/* ----------------------------------------------------------------- notes -- */
+
+/* Full page width, not a reading measure. Normally a measure cap is right, but
+   this is a single reference paragraph nobody reads straight through, and every
+   line it wraps to is a line the charts lose. */
+.notes {
+  flex: none;
+  margin-top: 8px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--ink-2);
+  max-width: none;
+}
+
+.notes p {
+  margin: 0;
+}
+
+.notes b {
+  color: var(--ink);
+}
+
+.notes code {
+  font-size: 13.5px;
+  background: var(--track);
+  border-radius: 3px;
+  padding: 1px 5px;
+}
+
+.notes a {
+  color: var(--accent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}
+
+/* --------------------------------------------------------------- tooltip -- */
+
+.tooltip {
+  position: fixed;
+  z-index: 50;
+  pointer-events: none;
+  max-width: 330px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: 0 8px 28px rgba(16, 24, 32, 0.18);
+  padding: 12px 15px;
+  font-size: 15px;
+  color: var(--ink);
+}
+
+.tooltip[hidden] {
+  display: none;
+}
+
+.tt-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 5px;
+}
+
+.tt-year {
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.tt-value {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.tt-phrase {
+  color: var(--ink);
+  margin-bottom: 7px;
+  line-height: 1.4;
+}
+
+.tt-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  font-size: 13.5px;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.tt-meta b {
+  color: var(--ink);
+}
+
+/* A chart title's explanation, shown on hover of the title itself. */
+.tt-note {
+  color: var(--ink);
+  line-height: 1.45;
+}
+
+/* ----------------------------------------------------------------- about -- */
+
+.about {
+  max-width: 720px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 0;
+  color: var(--ink);
+  box-shadow: 0 12px 48px rgba(16, 24, 32, 0.24);
+}
+
+.about::backdrop {
+  background: rgba(16, 24, 32, 0.42);
+}
+
+.about-body {
+  padding: 24px 28px 4px;
+  max-height: 70vh;
+  overflow: auto;
+}
+
+.about h2 {
+  margin: 0 0 12px;
+  font-size: 23px;
+}
+
+.about h3 {
+  margin: 22px 0 8px;
+  font-size: 17px;
+}
+
+.about ul {
+  margin: 0 0 11px;
+  padding-left: 22px;
+  font-size: 16px;
+  color: var(--ink);
+  line-height: 1.6;
+}
+
+.about li {
+  margin-bottom: 6px;
+}
+
+.about a {
+  color: var(--accent);
+  text-underline-offset: 2px;
+}
+
+.code-inline {
+  display: inline-block;
+  font-size: 14px;
+  background: var(--track);
+  border-radius: 3px;
+  padding: 2px 6px;
+}
+
+.about p {
+  margin: 0 0 11px;
+  font-size: 16px;
+  color: var(--ink);
+  line-height: 1.6;
+}
+
+.about code {
+  font-size: 14.5px;
+  background: var(--track);
+  border-radius: 3px;
+  padding: 1px 5px;
+}
+
+.about-close {
+  display: flex;
+  justify-content: flex-end;
+  padding: 16px 28px 22px;
+}
+
+.button {
+  font: inherit;
+  font-size: 16px;
+  background: var(--accent);
+  color: #fff;
+  border: 0;
+  border-radius: var(--radius);
+  padding: 9px 20px;
+  cursor: pointer;
+}
+
+/* ------------------------------------------------------------- messaging -- */
+
+.error {
+  margin: 18px 0;
+  padding: 16px 20px;
+  background: #fff6f5;
+  border: 1px solid #f3d0c9;
+  border-radius: var(--radius);
+  color: #8a2c12;
+  font-size: 16px;
+}
+
+.error code {
+  background: rgba(0, 0, 0, 0.05);
+  border-radius: 3px;
+  padding: 1px 5px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ------------------------------------------------------------ responsive -- */
+
+/* Below this the one-screen layout would start clipping charts, so it gives up
+   gracefully and lets the page scroll instead. */
+@media (max-height: 720px), (max-width: 1080px) {
+  .app {
+    height: auto;
+    min-height: 100%;
+    overflow: visible;
+  }
+
+  .grid {
+    flex: none;
+  }
+
+  .card--hero .chart-slot {
+    min-height: 340px;
+  }
+}
+
+@media (max-width: 1080px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "hero"
+      "ranked"
+      "position";
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}

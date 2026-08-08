@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Wisconsin Climate Analogs: what past year is most similar?</title>
+    <meta
+      name="description"
+      content="Compare a Wisconsin county's annual temperature or precipitation to every other year in its own record, 1895–2025."
+    />
+    <link rel="stylesheet" href="css/dashboard.css" />
+  </head>
+  <body>
+    <div class="app">
+      <header class="app-header">
+        <div class="app-title">
+          <h1>Wisconsin Climate Analogs</h1>
+          <p>What past year is most similar to today?</p>
+        </div>
+        <button type="button" class="link-button" id="about-open">
+          What is a climate analog?
+        </button>
+      </header>
+
+      <p class="headline" id="headline" aria-live="polite">
+        <span class="headline-skeleton">Loading county data…</span>
+      </p>
+
+      <div class="grid" id="grid">
+        <section class="card card--hero" aria-labeledby="hero-title">
+          <div class="card-head">
+            <h2 class="card-title" id="hero-title" tabindex="0" aria-describedby="hero-sub">
+              <span class="card-title-text" data-title="hero"></span>
+              <i class="title-info" aria-hidden="true">i</i>
+            </h2>
+            <p class="card-sub visually-hidden" id="hero-sub">
+              Bar length is how far each year sat from the selected year.
+            </p>
+          </div>
+          <div class="chart-slot" id="hero"></div>
+        </section>
+
+        <section class="card card--ranked" aria-labeledby="ranked-title">
+          <div class="card-head">
+            <h2 class="card-title" id="ranked-title" tabindex="0" aria-describedby="ranked-sub">
+              <span class="card-title-text" data-title="ranked"></span>
+              <i class="title-info" aria-hidden="true">i</i>
+            </h2>
+            <p class="card-sub visually-hidden" id="ranked-sub">
+              A full bar is an exact match. Equal ranks are ties.
+            </p>
+          </div>
+          <div class="chart-slot" id="ranked"></div>
+        </section>
+
+        <section class="card card--position" aria-labeledby="position-title">
+          <div class="card-head">
+            <h2 class="card-title" id="position-title" tabindex="0" aria-describedby="position-sub">
+              <span class="card-title-text" data-title="position"></span>
+              <i class="title-info" aria-hidden="true">i</i>
+            </h2>
+            <p class="card-sub visually-hidden" id="position-sub">
+              Where the selected year sits between the county's records.
+            </p>
+          </div>
+          <div class="chart-slot" id="position"></div>
+        </section>
+      </div>
+
+      <div class="controls" role="group" aria-label="Dashboard filters">
+        <div class="control">
+          <label for="county-select">County</label>
+          <select id="county-select"></select>
+        </div>
+
+        <div class="control">
+          <label for="timescale-select">Time frame</label>
+          <select id="timescale-select"></select>
+        </div>
+
+        <div class="control">
+          <label for="year-select">Year</label>
+          <select id="year-select"></select>
+        </div>
+
+        <div class="control">
+          <span class="control-label" id="variable-label">Measure</span>
+          <div class="segmented" role="radiogroup" aria-labeledby="variable-label">
+            <button type="button" role="radio" data-variable="temperature" aria-checked="true">
+              Temperature
+            </button>
+            <button type="button" role="radio" data-variable="precipitation" aria-checked="false">
+              Precipitation
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <footer class="notes">
+        <p>
+          <b>Data notes.</b> Built from
+          <a
+            href="https://www.ncei.noaa.gov/pub/data/cirs/climdiv/"
+            target="_blank"
+            rel="noopener noreferrer"
+            >NOAA nClimDiv county files</a
+          >
+          (<code>climdiv-tmpccy</code> / <code>climdiv-pcpncy</code>), aggregated over the selected
+          time frame as averages for temperature and totals for precipitation. Normals are the
+          <span data-slot="normals-window">1991–2020</span> mean for the selected time frame. A
+          period is included only when all of its months are available for both variables, so a
+          season is shown as soon as its own months are complete. Built by
+          <a href="https://courtneyvanor.io" target="_blank" rel="noopener noreferrer"
+            >Courtney Vanorio</a
+          >
+          for the
+          <a
+            href="https://climatology.nelson.wisc.edu/"
+            target="_blank"
+            rel="noopener noreferrer"
+            >Wisconsin State Climatology Office</a
+          >.
+        </p>
+      </footer>
+    </div>
+
+    <dialog id="about" class="about">
+      <div class="about-body">
+        <h2>Methodology</h2>
+
+        <h3>Introduction to Climate Analogs</h3>
+        <p>
+          A climate analog is a period of time that has similar climatic conditions to a target
+          period of time. Identifying these analogs helps us understand how the climate of an area
+          compares to its own past, aiding in planning and adaptation for agriculture, water
+          resources, and urban development.
+        </p>
+        <p>
+          This dashboard uses <strong>self-analogs</strong>. Every comparison is made within a single
+          Wisconsin county. Rather than finding another county with a similar climate, we find the
+          years in the selected county's own record that are most similar to a selected year. Each of
+          Wisconsin's 72 counties is compared only to itself, and comparisons can be made for the
+          full year or for a single season.
+        </p>
+
+        <h3>Why It Matters</h3>
+        <p>
+          These comparisons are important for interpreting how the climate of an area has changed
+          over time. Describing a year in terms of another year that people remember is often easier
+          to understand than a value on its own. By looking at the past, we can learn more about
+          climate change and find ways to address the challenges ahead.
+        </p>
+        <p>
+          This dashboard supports the Wisconsin State Climatology Office's goal of providing useful
+          climate information for everyone in Wisconsin by making it easier to explore and understand
+          Wisconsin's climate history.
+        </p>
+
+        <h3>Data Sources</h3>
+        <p>
+          The climate data for this project is obtained from the National Oceanic and Atmospheric
+          Administration (NOAA). Specifically, we utilized the
+          <a
+            href="https://www.ncei.noaa.gov/pub/data/cirs/climdiv/"
+            target="_blank"
+            rel="noopener noreferrer"
+            ><strong>nClimDiv-monthly</strong></a
+          >
+          dataset, which includes detailed monthly climate records at the county level.
+        </p>
+        <p>
+          For our analysis, we focused on the county-scale temperature and precipitation files within
+          this dataset, limited to the 72 counties in Wisconsin. A period is included only when all
+          of its months are available for both variables, so a season is included as soon as its own
+          months are complete.
+        </p>
+
+        <h3>Target and Analog Years</h3>
+        <ul>
+          <li>
+            <strong>Target Year:</strong> The year, county and time frame selected by the user. Its
+            value is the baseline that all other years are compared against.
+          </li>
+          <li>
+            <strong>Analog Years:</strong> All other complete years in that same county and time
+            frame. Every analog year is displayed in the main chart, and the six closest are listed
+            separately.
+          </li>
+        </ul>
+
+        <h3>Time Frames</h3>
+        <p>
+          Comparisons can be made over the full calendar year or over a single season. The season is
+          selected by the user, and every chart is then calculated from that season's months alone.
+        </p>
+        <ul>
+          <li><strong>Annual:</strong> January through December.</li>
+          <li>
+            <strong>Winter:</strong> December, January and February. Winter is the only time frame
+            that crosses the year boundary, so winter 2012 covers December 2011 along with January
+            and February 2012. It is labeled <strong>2011&ndash;12</strong> throughout the dashboard
+            to avoid ambiguity.
+          </li>
+          <li><strong>Spring:</strong> March, April and May.</li>
+          <li><strong>Summer:</strong> June, July and August.</li>
+          <li><strong>Fall:</strong> September, October and November.</li>
+        </ul>
+        <p>
+          The range of available years differs by time frame, because a period is only included once
+          all of its months exist. Winter begins in 1896 rather than 1895, since December 1894 is
+          not in the record. Winter and spring also extend further forward than summer and fall,
+          because their months are complete earlier in the calendar.
+        </p>
+
+        <h3>Climate Variables</h3>
+        <p>
+          Each period's value is calculated from its monthly values: twelve months for a year, and
+          three months for a season.
+        </p>
+        <ul>
+          <li>
+            <strong>Temperature:</strong> The average annual temperature, in degrees Fahrenheit.
+          </li>
+          <li><strong>Precipitation:</strong> The total annual precipitation, in inches.</li>
+        </ul>
+        <p>
+          Temperature and precipitation are analyzed independently and are not combined. A period
+          can be the closest temperature match and a poor precipitation match at the same time.
+          Combining degrees with inches would require normalizing both into standard deviations,
+          which is more difficult to interpret, so the dashboard allows the user to switch between
+          them instead.
+        </p>
+
+        <h3>Algorithms</h3>
+        <p>
+          <strong>Data Collection:</strong> Monthly climate data is sourced from NOAA. This data is
+          parsed to extract values for Wisconsin counties, and a value is computed for each county,
+          year and time frame. Climate normal values are calculated by averaging those values over
+          the years 1991 to 2020, and record low and record high values are taken from the full
+          record. Normals and records are calculated separately for each time frame, so a summer
+          normal is not an annual normal, and the comparison to normal chart uses the endpoints
+          belonging to the selected time frame.
+        </p>
+        <p>
+          <strong>Difference Calculation:</strong> Because both years in a comparison come from the
+          same county and the same variable, no standardization is required. The difference is
+          calculated as:
+        </p>
+        <ul>
+          <li>
+            <code class="code-inline">Difference = Analog Year Value - Target Year Value</code>
+          </li>
+        </ul>
+        <p>
+          The result keeps its sign and its original units. A negative temperature difference means
+          the analog year was cooler than the selected year, and a positive difference means it was
+          warmer. Differences are described from the analog year's perspective, so a value of 0.04 °F
+          cooler describes the analog year rather than the selected year.
+        </p>
+        <p>
+          <strong>Ranking:</strong> Analog years are ranked by the absolute value of the difference,
+          sorted from lowest to highest. A year that is 0.10 °F warmer and a year that is 0.10 °F
+          cooler are equally close matches.
+        </p>
+        <p>
+          <strong>Ties:</strong> Ranks use competition ranking. Years that are equally close share a
+          rank, and the next rank skips accordingly, so a sequence such as <code>1, 1, 3</code> means
+          two years tied for closest. Ties are common in this dataset, so there is often more than
+          one best match. They are more common in the seasonal time frames than in the annual one,
+          because an average of three months has less resolution than an average of twelve. When a
+          tie extends past the sixth row of the closest matches chart, the more recent years are the
+          ones displayed.
+        </p>
+        <p>
+          <strong>Selection:</strong> The main chart displays every analog year in the record. The
+          closest matches chart displays the six best. The comparison to normal chart places the
+          selected year on a scale from the county's record low to its record high, with the 1991 to
+          2020 average marked at its position on that scale.
+        </p>
+
+        <h3>Credits</h3>
+        <p>
+          This dashboard was created by
+          <a href="https://courtneyvanor.io" target="_blank" rel="noopener noreferrer"
+            >Courtney Vanorio</a
+          >
+          for the
+          <a href="https://climatology.nelson.wisc.edu/" target="_blank" rel="noopener noreferrer"
+            >Wisconsin State Climatology Office</a
+          >.
+        </p>
+
+        <h3>Contact</h3>
+        <p>
+          For questions about this project, please click
+          <a href="mailto:stclim@aos.wisc.edu">here</a> to email the Wisconsin State Climatology
+          Office.
+        </p>
+      </div>
+      <form method="dialog" class="about-close">
+        <button type="submit" class="button">Close</button>
+      </form>
+    </dialog>
+
+    <script type="module" src="js/app.js"></script>
+  </body>
+</html>

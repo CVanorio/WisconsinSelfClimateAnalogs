@@ -1,0 +1,8 @@
+# The county documents are 361 files totalling about 550 MB, and are fully
+# reproducible from the pipeline in ClimateAnalogDBandAPI/selfAnalogs. Committing
+# them would put 550 MB into git history permanently, which is more than GitHub
+# should be asked to carry and is not something you can take back.
+#
+# The folder on disk stays complete and shippable -- see README.md for the
+# one-line copy command.
+data/
