@@ -1,8 +1,8 @@
 // Number, unit and sentence formatting.
 //
-// Source values carry two decimals, so display carries two -- rounding further
-// would make ties look like they aren't ties (Dane 1973 has two analogs at
-// -0.04 degF; at one decimal they'd both read -0.0).
+// Two decimals everywhere, because that's what the source values carry.
+// Rounding further hides ties: Dane 1973 has two analogs at -0.04 degF, and at
+// one decimal they'd both read -0.0.
 
 const MINUS = "−"; // U+2212 MINUS SIGN, not a hyphen
 
@@ -11,7 +11,7 @@ export const UNIT_SUFFIX = {
   inches: "in",
 };
 
-/** Unit suffix for a variable, read from the document rather than hardcoded. */
+/** Unit suffix for a variable. Comes from the document, never hardcoded. */
 export function unitOf(doc, variable) {
   return UNIT_SUFFIX[doc.meta.units[variable]] || doc.meta.units[variable];
 }
@@ -63,18 +63,17 @@ export function plural(n, word) {
 }
 
 /**
- * Phrase a diff, per the sign convention diff = analogYear - targetYear.
+ * Phrase a diff, following the sign convention diff = analogYear - targetYear.
  *   "0.04 °F cooler than 1973"        (yearly)
  *   "0.04 °F cooler than 2011-12"     (winter)
  *
- * `targetLabel` is already formatted, so this never has to know how a period is
- * named -- see period.js for that.
+ * `targetLabel` arrives already formatted, so this never has to know how a
+ * period gets named -- period.js owns that.
  *
- * The analog year is the implied subject and is deliberately not repeated: this
- * only ever appears directly under that year in a tooltip header, so naming it
- * again reads as stutter. The target period stays, because dropping it is what
- * makes the sign ambiguous -- "0.04 °F cooler" alone invites the reader to
- * assume the target is the cooler one, which is backwards.
+ * The analog year is the implied subject and isn't repeated; this only ever
+ * appears right under that year in a tooltip header. The target period does
+ * stay, though. Drop it and "0.04 °F cooler" reads as if the target were the
+ * cooler one, which is backwards.
  */
 export function phraseDiff(targetLabel, diff, doc, variable, poles) {
   const unit = unitOf(doc, variable);

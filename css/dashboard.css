@@ -1,36 +1,36 @@
 /* Wisconsin Climate Analogs -- self-analog dashboard
    Prototype. No build step, no dependencies.
 
-   Color tokens mirror js/theme.js. Warm (#C2410C) and dry (#A16207) are
-   indistinguishable under deuteranopia, so they never appear together: warm/cool
-   is the temperature pair, cool/dry is the precipitation pair, and only one
-   measure is on screen at a time. Neither hue is used for page chrome. */
+   These color tokens mirror js/theme.js -- change one, change both. Warm
+   (#C2410C) and dry (#A16207) are indistinguishable under deuteranopia, so they
+   never share a frame: warm/cool is the temperature pair, cool/dry is the
+   precipitation pair, one measure on screen at a time. Neither hue is used for
+   page chrome. */
 
 :root {
   --warm: #c2410c;
   --cool: #0a7ea4;
   --dry: #a16207;
-  --neutral: #aeb7bd; /* the diverging midpoint -- a real gray, not a near-white,
-                         or the bars nearest zero disappear against the card */
+  --neutral: #aeb7bd; /* diverging midpoint. A real gray, not a near-white, or
+                         the bars nearest zero vanish against the card */
   --track: #edf0f2;
   --grid: #e0e5e8;
 
   --surface: #ffffff;
-  /* A light gray the cards sit on top of. The cards are pure white and carry
-     every chart, so the page has to read as behind them: too close a value and
-     the card borders do all the work and the layout flattens into one sheet
-     with lines drawn on it. Too dark and the page competes with the data. */
+  /* The gray the white cards sit on. It has to read as behind them: too close
+     in value and the borders do all the work, flattening the layout into one
+     sheet with lines drawn on it. Too dark and it competes with the data. */
   --page: #e0e6ec;
-  /* Text is near-black across the board. Hierarchy is carried by weight and
-     size, not by fading text out -- gray type reads as disabled and costs
-     contrast for no gain. --ink-3 is the one step down, reserved for axis ticks,
-     and it is still a dark gray rather than a light one. */
+  /* Near-black text throughout. Hierarchy comes from weight and size, not from
+     fading text out -- gray type reads as disabled and costs contrast for
+     nothing. --ink-3 is the one step down, for axis ticks, and it's still a
+     dark gray. */
   --ink: #0a0d10;
   --ink-2: #121619;
   --ink-3: #333c44;
   --line: #c2ccd3;
 
-  /* neutral page accent -- deliberately not a data hue */
+  /* Page accent. Not a data hue, and it can't become one. */
   --accent: #002fa3;
 
   --radius: 8px;
@@ -61,11 +61,10 @@ body {
   line-height: 1.5;
 }
 
-/* The dashboard is a single screen: everything fits without scrolling, so the
-   three charts can be read together. The charts measure their own boxes, so the
-   grid simply takes whatever height is left after the fixed chrome.
-   Deliberately wide with slim gutters -- 131 bars need every pixel of
-   horizontal room they can get. */
+/* One screen, no scrolling, so all three charts can be read together. The
+   charts measure their own boxes, so the grid just takes whatever height is
+   left after the fixed chrome. Wide, with slim gutters: 131 bars need every
+   pixel of horizontal room they can get. */
 .app {
   max-width: 1800px;
   height: 100%;
@@ -146,26 +145,26 @@ body {
 
 .grid {
   display: grid;
-  /* The hero takes two thirds: 131 bars scale with the width they are given,
-     while the two side charts do not get better past ~440px. */
+  /* The hero gets two thirds. 131 bars keep improving with every pixel of
+     width; the two side charts stop improving past ~440px. */
   grid-template-columns: minmax(0, 2fr) minmax(340px, 1fr);
   grid-template-areas:
     "hero ranked"
     "hero position";
-  /* 1fr auto, not auto auto: spare height goes to the ranked chart, which has
-     eight rows that want it, rather than being split evenly with the position
-     chart, which is a fixed-height rail and gains nothing from more room. */
+  /* 1fr auto, not auto auto: spare height should go to the ranked chart, whose
+     rows want it, not be split with the position chart -- that one is a
+     fixed-height rail and gains nothing from more room. */
   grid-template-rows: minmax(0, 1fr) auto;
   gap: 14px;
-  /* Takes the height left over from the header, headline and controls. The
+  /* Takes whatever the header, headline and controls leave behind. The
      min-height:0 is what lets it actually shrink inside the flex column. */
   flex: 1;
   min-height: 0;
   transition: opacity 140ms ease-out;
 }
 
-/* Hold the previous render while a new county loads -- no skeleton flash,
-   no layout jump. */
+/* Holds the previous render while a new county loads. No skeleton flash, no
+   layout jump. */
 .grid.is-loading {
   opacity: 0.4;
   pointer-events: none;
@@ -191,9 +190,9 @@ body {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  /* A backstop: if a viewport is short enough that a card still cannot fit its
-     content, clip at the card edge rather than letting rows draw over the next
-     card. The short-viewport media query below is the real fix. */
+  /* Backstop only. If a viewport is short enough that a card still can't fit
+     its content, clip at the card edge instead of letting rows draw over the
+     next card. The short-viewport media query below is the actual fix. */
   overflow: hidden;
 }
 
@@ -210,8 +209,8 @@ body {
   letter-spacing: -0.01em;
 }
 
-/* The title carries its own explanation on hover, so it needs to look
-   interactive without looking like a link. */
+/* The title carries its explainer on hover, so it has to look interactive
+   without looking like a link. */
 .card-title {
   display: inline-flex;
   align-items: center;
@@ -258,13 +257,12 @@ body {
   min-height: 0;
 }
 
-/* If a viewport is short enough that the rows still cannot fit, scroll inside
-   the card rather than clipping rows away. Clipping silently drops matches;
-   scrolling keeps every one of them reachable.
+/* When the viewport is too short for six rows, scroll inside the card instead
+   of clipping. Clipping silently drops matches; scrolling keeps them reachable.
 
-   A flex column, so the rows can take the height left after the legend. Sizing
-   the rows at height:100% instead overflows by exactly the legend's height,
-   because the legend is its sibling, not its parent. */
+   Flex column so the rows can take the height left after the legend. Sizing the
+   rows height:100% overflows by exactly the legend's height, since the legend
+   is their sibling and not their parent. */
 .card--ranked .chart-slot {
   display: flex;
   flex-direction: column;
@@ -276,13 +274,13 @@ body {
   width: 100%;
   height: auto;
   overflow: visible;
-  /* Dragging across a chart should not paint a text selection over the axis
-     labels -- there is nothing here worth selecting. */
+  /* Dragging across a chart shouldn't paint a selection over the axis labels.
+     Nothing in here is worth selecting anyway. */
   user-select: none;
 }
 
-/* The hero chart measures its own box, so it fills the card instead of
-   letterboxing a fixed aspect ratio. */
+/* The hero measures its own box, so it fills the card rather than letterboxing
+   a fixed aspect ratio. */
 .card--hero .chart-slot {
   min-height: 0;
   height: 100%;
@@ -306,8 +304,8 @@ body {
   shape-rendering: crispEdges;
 }
 
-/* The vertical axis, heavier than the gridlines so the frame of the plot is
-   unambiguous once the baseline is no longer centerd. */
+/* The vertical axis, heavier than the gridlines so the frame of the plot stays
+   unambiguous once the baseline is off-center. */
 .axis-spine {
   stroke: var(--ink-2);
   stroke-width: 1.25;
@@ -320,26 +318,25 @@ body {
   shape-rendering: crispEdges;
 }
 
-/* Dashed only for the target-year annotation -- it marks a reference point, not
-   a gridline. Every actual gridline above is a solid hairline. */
+/* The only dashed line in the place, and it earns it: this marks a reference
+   point, not a gridline. Real gridlines above are solid hairlines. */
 .target-rule {
   stroke: var(--ink-3);
   stroke-width: 1;
   stroke-dasharray: 2 3;
 }
 
-/* Connects a best-match label to its bar so the label is anchored rather than
-   floating above the plot. It has to out-contrast the highlight band it is drawn
-   over -- at gridline weight it disappeared into it -- but stay a hairline so it
-   never reads as another bar. */
+/* Ties a best-match label to its bar so it reads as anchored rather than
+   floating. It has to out-contrast the highlight band it crosses -- at gridline
+   weight it vanished into it -- while staying thin enough not to read as a bar. */
 .leader {
   stroke: var(--ink-3);
   stroke-width: 1;
   opacity: 0.55;
 }
 
-/* Behind a best-match bar. Under the diverging ramp a rank-1 bar is nearly
-   neutral, so the highlight cannot be carried by hue. */
+/* Sits behind a best-match bar. A rank-1 bar comes out nearly neutral on the
+   diverging ramp, so hue can't carry the highlight. */
 .best-band {
   fill: var(--track);
   opacity: 0.85;
@@ -363,9 +360,9 @@ body {
   font-weight: 600;
 }
 
-/* A halo, not a box: these labels sit inside the plot, over gridlines and next
-   to bars. `paint-order: stroke` draws the surface-colored stroke first and the
-   ink on top, so the glyphs keep a clean edge against whatever is behind them. */
+/* A halo, not a box -- these labels sit inside the plot, over gridlines and up
+   against bars. `paint-order: stroke` puts the surface-colored stroke down
+   first and the ink over it, so the glyphs keep a clean edge on any background. */
 .annot-text {
   fill: var(--ink);
   font-size: 14px;
@@ -382,9 +379,9 @@ body {
   font-weight: 500;
 }
 
-/* Hover targets, not buttons. Nothing here is clickable -- a pointer cursor
-   would promise a selection that does not happen. Keyboard focus still reaches
-   them so the values are not hover-only. */
+/* Hover targets, not buttons. Nothing here is clickable, and a pointer cursor
+   would promise a selection that never happens. Keyboard focus still reaches
+   them, so the values aren't hover-only. */
 .hit {
   fill: transparent;
   cursor: default;
@@ -412,7 +409,7 @@ body {
   gap: 7px;
 }
 
-/* The swatch carries the identity so the text can stay in ink and keep its
+/* The swatch carries the color so the text can stay in ink and keep its
    contrast. */
 .legend-item i {
   width: 15px;
@@ -430,8 +427,8 @@ body {
   column-gap: 16px;
   row-gap: 3px;
   font-variant-numeric: tabular-nums;
-  /* Fill the space left after the legend rather than stacking at the top and
-     leaving dead space under the last row. The rows spread; they do not grow. */
+  /* Fill the space left after the legend instead of stacking at the top with
+     dead space under the last row. The rows spread out; they don't grow. */
   flex: 1;
   min-height: 0;
   align-content: space-evenly;
@@ -450,16 +447,16 @@ body {
   margin-bottom: 5px;
 }
 
-/* Bridge the column gap so the header rule reads as one line. Without this the
-   last column -- which is blank until a row is highlighted -- carries a detached
-   stub of rule that looks like a rendering error. */
+/* Bridges the column gap so the header rule reads as one line. Without it the
+   last column -- blank until a row is highlighted -- carries a detached stub of
+   rule that looks like a rendering bug. */
 .ranked-header span:not(:last-child) {
   margin-right: -16px;
   padding-right: 16px;
 }
 
-/* Rows are hover targets, not buttons. Nothing in any chart is clickable, so no
-   mark carries a pointer cursor. */
+/* Hover targets, not buttons -- nothing in any chart is clickable, so nothing
+   gets a pointer cursor. */
 .ranked-row {
   display: contents;
   cursor: default;
@@ -469,8 +466,8 @@ body {
   padding: 4px 0;
 }
 
-/* The highlight state: the row lifts onto a tinted ground. Rank and difference
-   are not repeated here -- the tooltip carries them. */
+/* Highlight state -- the row lifts onto a tinted ground. Rank and difference
+   aren't printed here; the tooltip has them. */
 .ranked-row:hover > *,
 .ranked-row:focus-visible > * {
   background: var(--track);
@@ -496,14 +493,14 @@ body {
   height: 16px;
   background: var(--track);
   overflow: hidden;
-  /* A visible right edge: this is where an exact match would reach, and it is
-     the reference the near-full bars are read against. */
+  /* A visible right edge. It's where an exact match would reach, and the
+     reference every near-full bar gets read against. */
   box-shadow: inset -1px 0 0 var(--ink-3);
 }
 
-/* Every row at full strength. The best match used to sit at opacity 1 while the
-   rest sat at 0.75, which read as a darker shade of the same hue and implied a
-   difference in kind that isn't there: all six are the same measurement, and the
+/* Every row at full strength. The best match used to sit at opacity 1 with the
+   rest at 0.75, which just read as a darker shade of the same hue and implied a
+   difference in kind that isn't there -- all six are the same measurement, and
    bar length already says which is closest. */
 .r-fill {
   position: absolute;
@@ -512,7 +509,7 @@ body {
 }
 
 /* The scale under the rows. Same two-column grid as a row, so the rule lands
-   exactly under the track rather than being nudged into place. */
+   under the track exactly instead of being nudged into place. */
 .ranked-axis {
   display: grid;
   grid-template-columns: auto minmax(70px, 1fr);
@@ -522,7 +519,7 @@ body {
   flex: none;
 }
 
-/* Occupies the year column's width without being seen or read. */
+/* Takes up the year column's width without being seen or read aloud. */
 .r-axis-spacer {
   visibility: hidden;
 }
@@ -534,7 +531,7 @@ body {
   min-height: 30px;
 }
 
-/* Ticks at both ends, so the extent is bounded rather than trailing off. */
+/* Ticks at both ends, so the scale is bounded rather than trailing off. */
 .r-axis::before,
 .r-axis::after {
   content: "";
@@ -574,21 +571,22 @@ body {
 
 /* -------------------------------------------------------- position chart -- */
 
-/* Butt caps, not round. A round cap overhangs by half the stroke width, which
-   pushes the colored span past the center tick and the line past its end
-   markers -- it reads as sloppy registration rather than as a deliberate end. */
-/* Thin: it is a scale connecting record low to average to record high, not a
-   bar with a magnitude of its own. */
+/* Thin, because this is a scale running record low to average to record high,
+   not a bar with a magnitude of its own.
+
+   Butt caps, not round: a round cap overhangs by half the stroke width, pushing
+   the colored span past the center tick and the line past its end markers. It
+   reads as sloppy registration rather than a deliberate end. */
 .rail-line {
   stroke: var(--ink-3);
   stroke-width: 1.5;
   stroke-linecap: butt;
 }
 
-/* Three marks sit on this rail and they must not read alike: short serifs stop
-   the line at each record, while the average is the tall heavy rule crossing
-   it. Before this the average was the THINNER of the two, which is backwards
-   for the mark carrying the most meaning. */
+/* Three marks share this rail and they can't read alike: short serifs stop the
+   line at each record, and the average is the tall heavy rule crossing it. The
+   average used to be the thinner of the two, which is backwards for the mark
+   carrying the most meaning. */
 .rail-cap {
   stroke: var(--ink);
   stroke-width: 2;
@@ -705,9 +703,9 @@ body {
 
 /* ----------------------------------------------------------------- notes -- */
 
-/* Full page width, not a reading measure. Normally a measure cap is right, but
-   this is a single reference paragraph nobody reads straight through, and every
-   line it wraps to is a line the charts lose. */
+/* Full page width, no measure cap. A cap would normally be right, but this is
+   one reference paragraph nobody reads straight through, and every line it
+   wraps to is a line the charts lose. */
 .notes {
   flex: none;
   margin-top: 8px;
@@ -798,7 +796,7 @@ body {
   color: var(--ink);
 }
 
-/* A chart title's explanation, shown on hover of the title itself. */
+/* A chart title's explainer, shown when you hover the title. */
 .tt-note {
   color: var(--ink);
   line-height: 1.45;
@@ -923,8 +921,8 @@ body {
 
 /* ------------------------------------------------------------ responsive -- */
 
-/* Below this the one-screen layout would start clipping charts, so it gives up
-   gracefully and lets the page scroll instead. */
+/* Past this the one-screen layout would start clipping charts, so it gives up
+   and lets the page scroll instead. */
 @media (max-height: 720px), (max-width: 1080px) {
   .app {
     height: auto;

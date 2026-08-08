@@ -1,0 +1,6 @@
+# The county documents are minified JSON, 1.5 MB each and 361 of them. Marking
+# them -text keeps git from rewriting line endings on a Windows checkout and
+# from attempting a textual diff of a 1.5 MB single-line file, which is slow and
+# useless. They are generated output: the diff that matters is "regenerated" or
+# "not regenerated".
+data/*.json -text

@@ -1,8 +1,8 @@
 // One tooltip element, shared by every chart.
 //
-// Deliberately terse: year, value, a plain-English phrasing of the difference,
-// and the rank. The 12 monthly values in meta.series are not shown -- a hover
-// card is read in about a second, and a 12-cell grid is not.
+// Kept short: year, value, the difference in plain English, and the rank. The
+// 12 monthly values in meta.series don't go here -- a hover card gets read in
+// about a second, and a 12-cell grid doesn't.
 
 import { fmtValue, phraseDiff, ordinal } from "./format.js";
 import { valueFor, rankTieCount } from "./derive.js";
@@ -10,8 +10,8 @@ import { yearLabel } from "./period.js";
 
 /**
  * "Best match" / "Tied for best match" / "4th closest" / "Tied for 4th closest".
- * The tie belongs here rather than on the row: it is a detail about one year,
- * and a badge on every tied row competes with the ranking the bars are showing.
+ * The tie is mentioned here rather than on the row itself -- it's a detail about
+ * one year, and a badge on every tied row fights the ranking the bars show.
  */
 function rankPhrase(target, variable, rank) {
   const tied = rankTieCount(target, variable, rank) > 1;
@@ -32,7 +32,7 @@ function ensure() {
   return el;
 }
 
-/** Position near the pointer, flipping before the tooltip can leave the viewport. */
+/** Sit near the pointer, flipping sides before running off the viewport. */
 function place(node, x, y) {
   const pad = 14;
   const r = node.getBoundingClientRect();
@@ -54,8 +54,8 @@ export function showAnalog(ctx, a, x, y) {
   const node = ensure();
   const d = a[variable];
 
-  // The difference appears once, in the sentence. Repeating it as a signed
-  // number in the corner says the same thing twice in two notations.
+  // The difference shows up once, in the sentence. A signed number in the
+  // corner as well would be the same fact twice in two notations.
   node.innerHTML = `
     <div class="tt-head">
       <span class="tt-year">${yearLabel(doc, a.year)}</span>
@@ -70,7 +70,7 @@ export function showAnalog(ctx, a, x, y) {
   place(node, x, y);
 }
 
-/** Show the tooltip for the target year itself, which has no analog record. */
+/** The target year itself, which has no analog record to read from. */
 export function showTarget(ctx, x, y) {
   const { doc, variable, targetYear } = ctx;
   const node = ensure();
@@ -90,7 +90,8 @@ export function showTarget(ctx, x, y) {
   place(node, x, y);
 }
 
-/** Show arbitrary HTML -- used by the position chart's marker. */
+/** Escape hatch for callers that build their own body -- the position marker,
+ *  and the card-title explainers. */
 export function showHtml(html, x, y) {
   const node = ensure();
   node.innerHTML = html;

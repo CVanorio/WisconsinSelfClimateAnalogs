@@ -1,9 +1,9 @@
 // Color interpolation for the diverging ramp.
 //
-// Mixing happens in Oklab, not sRGB. Interpolating two saturated hues directly
-// in sRGB dips through a muddy dark middle -- orange to blue passes through a
-// dirty brown -- because sRGB is gamma-encoded and not perceptually uniform.
-// Oklab is, so a midpoint reads as the midpoint.
+// Mix in Oklab, not sRGB. sRGB is gamma-encoded and not perceptually uniform,
+// so interpolating two saturated hues in it dips through a muddy middle --
+// orange to blue comes out dirty brown halfway. Oklab keeps the midpoint
+// looking like a midpoint.
 
 function hexToRgb(hex) {
   const h = hex.replace("#", "");
@@ -58,10 +58,9 @@ export function mix(aHex, bHex, t) {
 /**
  * A diverging ramp: `low` at t = -1, `mid` at t = 0, `high` at t = +1.
  *
- * `gamma` below 1 pushes color outward from the midpoint, so a bar at half the
- * extent still reads as clearly warm or cool. Without it, a linear ramp leaves
- * most of the record in a washed-out middle where the sign is hard to read at
- * a 4px bar width.
+ * `gamma` under 1 pushes color away from the midpoint, so a bar at half the
+ * extent still reads as clearly warm or cool. A linear ramp leaves most of the
+ * record in a washed-out middle where you can't tell the sign at 4px wide.
  */
 export function diverging(lowHex, midHex, highHex, gamma = 0.62) {
   return (t) => {

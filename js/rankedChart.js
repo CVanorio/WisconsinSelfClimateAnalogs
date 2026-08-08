@@ -1,17 +1,16 @@
 // Ranked chart -- the closest matches to the selected year. FRONTEND.md §6.
 //
-// Built from real HTML rather than SVG: this is a small table of numbers with a
-// bar beside each row, so the text is selectable, wraps sanely, and reaches
-// screen readers without ARIA scaffolding.
+// HTML, not SVG. It's a small table of numbers with a bar beside each row, so
+// the text stays selectable, wraps sanely, and reaches screen readers without
+// ARIA scaffolding.
 //
-// Year and bar, nothing else. Rank and signed difference live in the hover
-// tooltip: they answer a follow-up question, and printing them in the row as
-// well only competes with the ranking the bars already show.
+// Year and bar, nothing else. Rank and signed difference are follow-up
+// questions, so they live in the hover tooltip.
 //
-// One thing still has to survive at rest: bar length is magnitude only, so the
-// hue carries the sign. 2002 and 2015 are equally good matches in opposite
-// directions and equal-length bars alone cannot tell them apart, which is what
-// the legend above the rows is for.
+// One thing has to survive without hover, though: bar length is magnitude only,
+// so hue carries the sign. 2002 and 2015 can be equally good matches in
+// opposite directions, and equal-length bars can't tell you which is which --
+// hence the legend above the rows.
 
 import { POLES, NEUTRAL } from "./theme.js";
 import { similarityRows } from "./derive.js";
@@ -19,9 +18,9 @@ import { fmtDiff } from "./format.js";
 import { yearLabel } from "./period.js";
 import * as tooltip from "./tooltip.js";
 
-// Exactly six rows, always: six fit the card at the shortest viewport the
-// one-screen layout targets. A tie straddling rank 6 is cut, keeping the more
-// recent years, and the note under the chart names the ones dropped.
+// Always six rows -- that's what fits the card at the shortest viewport the
+// one-screen layout targets. A tie straddling rank 6 gets cut, keeping the more
+// recent years.
 const LIMIT = 6;
 
 /**
@@ -38,13 +37,12 @@ export function renderRanked(host, ctx, subEl) {
 
   host.replaceChildren();
 
-  // Color legend. These bars encode direction, not magnitude -- length already
-  // carries magnitude -- so the key is the two poles at full strength rather
-  // than the hero chart's continuous ramp. A gradient here would imply a
-  // gradation the bars don't have.
+  // Color legend. Here hue means direction and length means magnitude, so the
+  // key is the two poles at full strength rather than the hero chart's
+  // continuous ramp -- a gradient would imply a gradation the bars don't have.
   //
-  // The neutral entry only appears when a year actually matched exactly. A
-  // legend key for a state that isn't on screen sends the reader hunting for it.
+  // The neutral entry shows up only when some year really is an exact match. A
+  // key for a state that isn't on screen just sends the reader hunting for it.
   const legend = document.createElement("div");
   legend.className = "legend";
   const targetLabel = yearLabel(doc, targetYear);
@@ -66,9 +64,9 @@ export function renderRanked(host, ctx, subEl) {
   const grid = document.createElement("div");
   grid.className = "ranked";
 
-  // No column header row. With only two columns -- a year and a bar -- the
-  // labels restate what the card title already says, and the row cost ~28px of
-  // height in a layout that has to fit on one screen.
+  // No header row. With two columns -- a year and a bar -- the labels only
+  // restate the card title, and the row cost ~28px in a layout that has to fit
+  // on one screen.
 
   for (const r of rows) {
     const row = document.createElement("div");
@@ -81,8 +79,7 @@ export function renderRanked(host, ctx, subEl) {
         `from ${yearLabel(doc, targetYear)}`
     );
 
-    // Just the year. Whether it ties, and for which place, is in the tooltip --
-    // a badge on every tied row competes with the ranking the bars are showing.
+    // Just the year. Whether it ties, and for what place, is in the tooltip.
     const year = document.createElement("span");
     year.className = "r-year";
     year.textContent = yearLabel(doc, r.year);
@@ -91,10 +88,9 @@ export function renderRanked(host, ctx, subEl) {
     track.className = "r-track";
     const fill = document.createElement("div");
     fill.className = "r-fill";
-    // Direction carries the hue, so a warmer match and a cooler match of equal
-    // length are not confused with each other. An exact match has no direction,
-    // so it gets the neutral gray rather than being arbitrarily assigned to the
-    // warm pole by a `>= 0` test.
+    // Hue is direction, so equal-length warm and cool bars stay distinguishable.
+    // An exact match has no direction and gets the neutral gray -- a `>= 0` test
+    // would quietly file it under the warm pole.
     fill.style.setProperty(
       "--r-color",
       r.diff === 0 ? NEUTRAL : r.diff > 0 ? poles.above : poles.below
@@ -102,8 +98,6 @@ export function renderRanked(host, ctx, subEl) {
     fill.style.width = `${(r.fill * 100).toFixed(2)}%`;
     track.appendChild(fill);
 
-    // Rank and signed difference are not repeated inline -- the hover tooltip
-    // already carries both, and printing them twice is noise.
     row.append(year, track);
 
     const a = byYear.get(r.year);
@@ -123,20 +117,19 @@ export function renderRanked(host, ctx, subEl) {
 
   host.appendChild(grid);
 
-  // A scale under the rows. Without it the bars are just long shapes: they sit
-  // at 97-99% of the track for most selections, and nothing on screen says what
-  // the full width is worth. The ends are what make a near-full bar readable as
-  // "0.04 of a possible 6.33 degrees away" rather than "nearly all the way".
+  // A scale under the rows. Without it the bars are just long shapes -- they sit
+  // at 97-99% of the track for most selections and nothing says what the full
+  // width is worth. The labeled ends are what turn a near-full bar into "0.04 of
+  // a possible 6.33 degrees away" instead of "nearly all the way".
   //
-  // It reuses the row grid so the rule lines up with the track column exactly
-  // rather than being positioned by eye.
+  // Reuses the row grid, so the rule lands under the track column exactly rather
+  // than being nudged into place by eye.
   const axis = document.createElement("div");
   axis.className = "ranked-axis";
 
-  // The spacer holds a hidden year in the same class as a real one. Both grids
-  // size their first column to `auto`, so the only way they resolve to the same
-  // width is for both to be measuring the same text. An empty span collapses to
-  // zero and the rule ends up 40px left of the track it is labeling.
+  // A hidden year in the same class as a real one. Both grids size their first
+  // column `auto`, so they only line up if both are measuring the same text --
+  // an empty span collapses and the rule ends up 40px left of its track.
   const axisSpacer = document.createElement("span");
   axisSpacer.className = "r-year r-axis-spacer";
   axisSpacer.setAttribute("aria-hidden", "true");
@@ -145,10 +138,9 @@ export function renderRanked(host, ctx, subEl) {
   const axisRule = document.createElement("div");
   axisRule.className = "r-axis";
 
-  // Named, not numbered. The value at this end is the worst match in the record
-  // and changes with every selection; naming it says what the end means without
-  // asking the reader to hold a figure like "6.33 °F" in mind while comparing
-  // bars. The number is still in the title's explainer and in the hero chart.
+  // Named, not numbered. This end is the worst match in the record and changes
+  // with every selection, so a word says what it means without asking anyone to
+  // hold "6.33 °F" in their head while comparing bars.
   const far = document.createElement("span");
   far.className = "r-axis-end r-axis-far";
   far.textContent = "least similar year";
@@ -161,15 +153,13 @@ export function renderRanked(host, ctx, subEl) {
   axis.append(axisSpacer, axisRule);
   host.appendChild(axis);
 
-  // No standing note about truncation. The list is cut at LIMIT even when a tie
-  // straddles the cutoff, keeping the more recent years, and that fact is
-  // carried by the title's explainer rather than by copy printed on the chart.
-  // The row that survives a cut tie still says "Tied for Nth closest" on hover,
-  // and the hero chart highlights every rank-1 year regardless of this list.
-  // The explainer describes how the chart works and nothing about the current
-  // selection. It is attached to a title the reader may hover at any time, so
-  // anything selection-specific in it would go stale the moment it is read next
-  // to a different year. Facts about this selection belong in the row tooltips.
+  // Nothing printed about truncation. A row that survived a cut tie still says
+  // "Tied for Nth closest" on hover, and the hero chart highlights every rank-1
+  // year no matter what this list shows.
+  //
+  // Like the other explainers, this describes how the chart works and says
+  // nothing about the current selection -- it hangs off a title you can hover
+  // at any time, so selection-specific copy would go stale. That's tooltip work.
   if (subEl) {
     subEl.textContent =
       "The six years closest to the selected year. A longer bar is a closer match, and a " +

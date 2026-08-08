@@ -1,19 +1,18 @@
-// Hero chart -- every year in the record vs. the selected target year.
+// Hero chart -- every year in the record against the selected target year.
 // FRONTEND.md §5.
 //
-// One thin bar per analog year, x ascending across the full record, y = the
-// signed diff. Above the baseline means that year was warmer/wetter than the
-// selected year; below means cooler/drier.
+// One thin bar per analog year, x ascending across the record, y = signed diff.
+// Above the baseline that year was warmer/wetter than the selected one, below
+// it was cooler/drier.
 //
-// The y-domain is the data's own range, so the bars use the full height of the
-// frame. The zero line is drawn, labeled and carries a tick, so an off-center
-// baseline is not ambiguous -- see the note at the scales below.
+// The y-domain is the data's own range so the bars use the full frame height.
+// That leaves the baseline off-center, which is fine: the zero line is drawn,
+// labeled and ticked. See the note at the scales below.
 //
-// Labels are placed in two separate bands so they cannot collide: best-match
-// years ride above the plot with hairline leaders down to their bars, and the
-// selected year sits on the x-axis with the nearby decade ticks suppressed.
-// Best matches are by definition close to zero, so labeling them at the bar tip
-// would stack them straight on top of the zero line.
+// Labels sit in two bands that can't collide -- best-match years above the plot
+// with hairline leaders down to their bars, the selected year on the x-axis with
+// nearby decade ticks suppressed. Best matches are near zero by definition, so
+// labeling them at the bar tip would pile them onto the zero line.
 
 import { COLORS, POLES, RAMP, svg, append, linearScale } from "./theme.js";
 import { bestMatches, maxAbsDiff, valueFor } from "./derive.js";
@@ -21,36 +20,33 @@ import { unitOf } from "./format.js";
 import { yearLabel } from "./period.js";
 import * as tooltip from "./tooltip.js";
 
-// `top` is only what the color key's "warmer" label needs -- the best-match year
-// labels sit inside the plot, beside their own bars, rather than in a band above
-// it. That band cost 24px of plot height for two words.
-// `right` holds the color scale; `left` a signed one-decimal tick.
-// `left` fits a signed one-decimal tick and its tick mark, nothing more.
-// `right` is exactly the color key plus the width its widest pole word
-// ("precipitation"'s "wetter") overhangs the strip by. Every pixel taken out of
-// these margins goes straight into bar width.
+// Every pixel trimmed here goes straight into bar width, so these are as tight
+// as they go. `top` is only what the color key's "warmer" label needs -- the
+// best-match labels live inside the plot now, since a band above it cost 24px of
+// height for two words. `left` fits a signed one-decimal tick plus its tick
+// mark. `right` is the color key plus however far its widest pole word
+// (precipitation's "wetter") overhangs the strip.
 const M = { top: 26, right: 76, bottom: 42, left: 40 };
 
-// The color-scale key. The gap stays wide: sitting close to the plot the strip
-// reads as a 131st bar rather than as a legend.
+// The color-scale key. Keep the gap wide -- any closer to the plot and the strip
+// reads as a 131st bar instead of a legend.
 const SCALE_W = 15;
 const SCALE_GAP = 34;
 
 let gradientSeq = 0; // unique <linearGradient> ids, so re-renders don't collide
 
-const MAX_BAR_W = 12; // never let a bar fill its whole band -- the leftover is air
+const MAX_BAR_W = 12; // a bar never fills its whole band; the rest is air
 
-// The gap that keeps adjacent bars from touching. It scales with the band
-// rather than sitting at a fixed 2px: with 131 bands across ~800px the band is
-// under 7px, and a fixed 2px gap spends nearly a third of it on air, which is
-// what was keeping the bars looking like hairlines. The floor guarantees the
-// bars still read as separate marks rather than as one filled area.
+// Keeps adjacent bars from touching. Proportional to the band rather than a
+// fixed 2px: at 131 bands across ~800px the band is under 7px, so a fixed gap
+// eats nearly a third of it and the bars come out looking like hairlines. The
+// floor keeps them reading as separate marks instead of one filled area.
 const MIN_BAND_GAP = 1.2;
 const BAND_GAP_RATIO = 0.18;
 
-// The chart is measured, not fixed. One SVG unit is one CSS pixel, so label
-// sizes stay exactly as specified instead of scaling with the viewport, and the
-// plot grows to fill whatever height the card actually has.
+// The chart measures itself instead of scaling a fixed viewBox. One SVG unit is
+// one CSS pixel, so label sizes stay put instead of growing with the viewport,
+// and the plot fills whatever height the card actually got.
 const MIN_H = 320;
 const MAX_H = 900;
 
@@ -87,12 +83,11 @@ export function renderHero(host, ctx) {
   });
 
   // ---------------------------------------------------------------- scales --
-  // The domain is the data's own range, not a symmetric ±extent. A symmetric
-  // domain keeps the zero line dead center, which is the more conservative
-  // choice, but most target years are lopsided -- 1973 in Dane runs -6.3 to
-  // +3.2 -- so half the plot ends up empty and every bar is drawn at half the
-  // height it could be. The zero line is drawn and labeled, so its position is
-  // never in doubt; what changes is only how much of the frame the data uses.
+  // The data's own range, not a symmetric ±extent. Symmetric would pin zero to
+  // the center, but most target years are lopsided -- Dane 1973 runs -6.3 to
+  // +3.2 -- so half the plot sits empty and every bar draws at half the height
+  // it could. Zero is drawn and labeled either way, so all that changes is how
+  // much of the frame the data gets to use.
   const diffs = analogs.map((a) => a[variable].diff);
   const rawMin = Math.min(0, ...diffs);
   const rawMax = Math.max(0, ...diffs);
@@ -103,15 +98,15 @@ export function renderHero(host, ctx) {
   const y = linearScale(yMin, yMax, M.top + PLOT_H, M.top);
   const zeroY = y(0);
 
-  // Color stays keyed to the largest magnitude in either direction, so a bar
-  // 2 °F warmer and a bar 2 °F cooler are equally saturated even though the
-  // domain is lopsided.
+  // Color keys off the largest magnitude in either direction, so a bar 2 °F
+  // warmer and one 2 °F cooler come out equally saturated even though the
+  // y-domain is lopsided.
   const extent = maxAbsDiff(analogs, variable) || 1;
 
   const firstYear = analogs[0].year;
   const lastYear = analogs[analogs.length - 1].year;
-  // Bands run across the whole record including the target year's own slot, so
-  // the gap where the target sits lines up with its axis marker.
+  // Bands cover the whole record including the target year's own slot, so the
+  // gap where the target sits lines up with its axis marker.
   const slots = lastYear - firstYear + 1;
   const band = PLOT_W / slots;
   const gap = Math.max(MIN_BAND_GAP, Math.min(2.5, band * BAND_GAP_RATIO));
@@ -119,20 +114,20 @@ export function renderHero(host, ctx) {
   const xLeft = (yr) => M.left + (yr - firstYear) * band + (band - barW) / 2;
   const xMid = (yr) => M.left + (yr - firstYear) * band + band / 2;
 
-  /** Keep an edge label from hanging off the plot. */
+  /** Stops a label near either edge from hanging off the plot. */
   const anchorAt = (x) =>
     x < M.left + 26 ? "start" : x > M.left + PLOT_W - 26 ? "end" : "middle";
 
   // ------------------------------------------------------------ y gridlines --
-  // Solid hairlines, one step off the surface. Never dashed -- dashing reads as
-  // a threshold when it is only a grid.
+  // Solid hairlines a step off the surface. Never dashed: a dashed line reads as
+  // a threshold, and this is only a grid.
   const gridLayer = svg("g", { "aria-hidden": "true" });
   for (const t of yTicks(yMin, yMax)) {
     const gy = y(t);
     append(
       gridLayer,
       svg("line", { class: "axis-line", x1: M.left, x2: M.left + PLOT_W, y1: gy, y2: gy }),
-      // Tick mark on the axis itself, so the axis reads as an axis.
+      // A tick on the axis itself, so it reads as an axis and not a stray rule.
       svg("line", { class: "axis-tick", x1: M.left - 4, x2: M.left, y1: gy, y2: gy }),
       svg(
         "text",
@@ -141,8 +136,8 @@ export function renderHero(host, ctx) {
       )
     );
   }
-  // The vertical axis. Drawn after the gridlines and heavier than them, so the
-  // frame of the chart is unambiguous.
+  // The vertical axis, drawn after the gridlines and heavier than them so the
+  // frame of the chart is unmistakable.
   gridLayer.appendChild(
     svg("line", {
       class: "axis-spine",
@@ -155,9 +150,8 @@ export function renderHero(host, ctx) {
   root.appendChild(gridLayer);
 
   // ------------------------------------------------------- color scale key --
-  // A continuous diverging ramp keyed to the same domain as the y-axis, so hue
-  // and height say the same thing twice. The strip doubles as the legend:
-  // warm/cool at the poles, neutral gray at zero.
+  // A continuous ramp over the same domain as the y-axis, so hue and height
+  // agree. The strip is the legend: warm/cool at the poles, gray at zero.
   const ramp = RAMP[variable];
   const gradId = `heroRamp${++gradientSeq}`;
   const grad = svg("linearGradient", {
@@ -168,10 +162,10 @@ export function renderHero(host, ctx) {
     y2: 0,
     gradientUnits: "objectBoundingBox",
   });
-  // Stops are sampled across the plot's own y-domain, not across a generic
+  // Sample the stops across the plot's own y-domain rather than a generic
   // -1..1. The domain is asymmetric, so a generic ramp would put the strip's
-  // neutral band somewhere other than the plot's zero line and the key would
-  // quietly disagree with the chart it is keying.
+  // neutral band somewhere other than the plot's zero line, and the key would
+  // quietly disagree with the chart it's keying.
   const STOPS = 17;
   for (let i = 0; i < STOPS; i++) {
     const f = i / (STOPS - 1); // 0 at the bottom of the strip, 1 at the top
@@ -193,12 +187,12 @@ export function renderHero(host, ctx) {
       height: PLOT_H,
       rx: 2,
       fill: `url(#${gradId})`,
-      // A hairline edge: the middle of the ramp is near-white and would
-      // otherwise dissolve into the card.
+      // A hairline edge -- the middle of the ramp is pale enough to dissolve
+      // into the card without it.
       stroke: COLORS.line,
       "stroke-width": 1,
     }),
-    // Zero on the key lines up with the zero line in the plot.
+    // Zero on the key, at the same height as the zero line in the plot.
     svg("line", {
       class: "scale-zero",
       x1: scaleX - 3,
@@ -219,15 +213,15 @@ export function renderHero(host, ctx) {
   );
 
   // ------------------------------------------------------------ decade ticks --
-  // The selected year owns its slot on the axis; any decade tick that would
-  // collide with its label is dropped rather than overprinted. The collision
-  // zone follows the label's anchor -- near the left edge the label extends
-  // rightwards, so a symmetric radius would miss the tick it actually covers.
+  // The selected year owns its slot on the axis, so any decade tick that would
+  // collide with its label gets dropped rather than overprinted. The exclusion
+  // zone follows the label's anchor: near the left edge the label runs
+  // rightwards, and a symmetric radius would miss the tick it actually covers.
   const targetX = xMid(targetYear);
   const targetAnchor = anchorAt(targetX);
-  // Keep these in step with .annot-text / .tick-text in dashboard.css -- they are
-  // the rendered label widths, and a type-size change silently reintroduces the
-  // overlap they exist to prevent.
+  // Keep these in step with .annot-text / .tick-text in dashboard.css. They're
+  // the rendered label widths, so a type-size change over there silently brings
+  // back the overlap they exist to prevent.
   const TARGET_LABEL_W = 112; // "1973 · selected" at 14px semibold
   const TICK_HALF_W = 20; //     half a four-digit year at 13px
   const zone =
@@ -253,20 +247,16 @@ export function renderHero(host, ctx) {
   root.appendChild(axisLayer);
 
   // ------------------------------------------------------------------- bars --
-  // Color comes off the same ramp as the key, evaluated at the bar's own share
-  // of the extent -- so hue reinforces height rather than only carrying the sign.
+  // Color comes off the same ramp as the key, evaluated at the bar's share of
+  // the extent, so hue reinforces height instead of only carrying the sign. No
+  // stroke outline -- at ~4px wide the outline would be most of the mark.
   //
-  // Best matches sit near zero by definition, which puts them at the pale end of
-  // the ramp. Their contrast comes from the ink dot and label instead, and from
-  // everything else in the record stepping back. No stroke outline: at ~4px wide
-  // an outline would be most of the mark.
-  // A tinted column behind each best match. Under the ramp a rank-1 bar is
-  // almost neutral -- that is honest, since its difference really is near zero,
-  // but it means hue can't carry the highlight. The band, the ink dot and the
-  // label do it instead.
+  // Best matches land at the pale end of that ramp, since they sit near zero by
+  // definition. Honest, but it means hue can't carry the highlight, so a tinted
+  // column goes behind each one and the ink dot and label do the rest.
   const bestYears = new Set(bestMatches(target, variable).map((a) => a.year));
   const bandLayer = svg("g", { "aria-hidden": "true" });
-  const bandW = Math.max(band * 2.4, 13); // wider than one bar, or it reads as a stray rule
+  const bandW = Math.max(band * 2.4, 13); // wider than a bar, or it looks like a stray rule
   for (const yr of bestYears) {
     bandLayer.appendChild(
       svg("rect", {
@@ -298,16 +288,16 @@ export function renderHero(host, ctx) {
   root.appendChild(barLayer);
 
   // -------------------------------------------------------------- zero line --
-  // The neutral midpoint of the diverging scale. Drawn after the bars so it
-  // stays readable where bars are tall.
+  // The midpoint of the diverging scale. Drawn after the bars so it stays
+  // readable where they're tall.
   root.appendChild(
     svg("line", { class: "zero-line", x1: M.left, x2: M.left + PLOT_W, y1: zeroY, y2: zeroY })
   );
 
   // ------------------------------------------------------- target-year mark --
-  // The target year has no bar. A year compared to itself is a trivial zero, so
-  // it is excluded from `analogs` -- but it still needs a place on the axis, or
-  // the gap in the bars reads as missing data.
+  // The target year has no bar -- compared to itself it's a trivial zero, so
+  // it's not in `analogs` at all. It still needs a place on the axis, though,
+  // or the gap in the bars reads as missing data.
   append(
     root,
     svg("line", {
@@ -323,7 +313,7 @@ export function renderHero(host, ctx) {
       r: 4,
       fill: COLORS.ink,
       stroke: COLORS.surface,
-      "stroke-width": 2, // surface ring, so the dot survives crossing the bars
+      "stroke-width": 2, // a surface ring, so the dot survives crossing the bars
     }),
     svg(
       "text",
@@ -333,17 +323,16 @@ export function renderHero(host, ctx) {
   );
 
   // ------------------------------------------------- best-match annotations --
-  // Labeled selectively. 130 labels would be noise; these are the ones the
-  // chart is about, and hover carries the rest.
+  // Only these years get labels -- 130 of them would be noise, and hover covers
+  // the rest.
   //
-  // The label rides just inside the top edge of the plot, with a leader running
-  // down to its dot. Two other placements were worse: in a band above the axis
-  // it floats free of the chart and costs real plot height, and pinned to the
-  // dot it sits wherever the bar happens to be -- which, since best matches are
-  // near zero by definition, is right on the zero line.
+  // The label rides just inside the top edge of the plot with a leader down to
+  // its dot. Both alternatives were worse: a band above the axis floats free of
+  // the chart and costs plot height, and pinning the label to the dot puts it
+  // wherever the bar is, which for a best match means right on the zero line.
   //
   // Inside the plot it crosses gridlines and bars, so `.annot-text` carries a
-  // surface-colored halo to stay readable over them.
+  // surface-colored halo to stay legible over them.
   const bestList = bestMatches(target, variable);
   if (bestList.length && bestList.length <= 6) {
     const annot = svg("g");
@@ -354,12 +343,12 @@ export function renderHero(host, ctx) {
       const bx = xMid(a.year);
       const by = y(d);
 
-      // A second row, alternating, when neighbours would overprint each other.
+      // Drop to a second row, alternating, when neighbours would overprint.
       row = bx - prevX < LABEL_MIN_GAP ? 1 - row : 0;
       prevX = bx;
 
-      // Clamped so a label never drops below its own dot -- at that point the
-      // leader would double back on itself.
+      // Clamped so the label never falls below its own dot, which would leave
+      // the leader doubling back on itself.
       const labelY = Math.min(M.top + 15 + row * 17, by - 12);
 
       append(
@@ -390,13 +379,13 @@ export function renderHero(host, ctx) {
   }
 
   // -------------------------------------------------------- hover hit areas --
-  // Full-height targets over each band, so a 4px bar does not require a
-  // pixel-perfect landing. Focusable, so keyboard reaches the same values.
+  // Full-height targets over each band, so hitting a 4px bar doesn't take a
+  // pixel-perfect landing.
   const hitLayer = svg("g");
   const addHit = (yr, label, show) => {
-    // Focusable so the values are reachable without a pointer, but NOT a
-    // button: nothing here is clickable, and role="button" promises a
-    // selection that does not happen.
+    // Focusable, so the values are reachable without a pointer -- but not a
+    // button. Nothing here is clickable, and role="button" would promise a
+    // selection that never happens.
     const rect = svg("rect", {
       class: "hit",
       x: M.left + (yr - firstYear) * band,
@@ -448,7 +437,7 @@ function ariaFor(a, variable, targetYear, poles, unit) {
   }`;
 }
 
-/** Clean ticks stepping outward from zero, clipped to the domain. */
+/** Ticks stepping outward from zero on a round interval, clipped to the domain. */
 function yTicks(min, max) {
   const step = niceStep(Math.max(max - min, 1e-6) / 5);
   const out = [0];
@@ -457,6 +446,7 @@ function yTicks(min, max) {
   return out;
 }
 
+/** Round a raw step up to the nearest 1, 2 or 5 times a power of ten. */
 function niceStep(raw) {
   const mag = Math.pow(10, Math.floor(Math.log10(raw)));
   const norm = raw / mag;

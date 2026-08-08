@@ -1,20 +1,20 @@
 // Loading the index and the county documents.
 //
 // Schema v2 ships five files per county, one per timescale, named
-// <fips>_<slug>_<timescale>.json. Only the timescale on screen is ever fetched,
-// and every file is cached by name, so switching season costs one small fetch
-// the first time and nothing afterwards.
+// <fips>_<slug>_<timescale>.json. We only ever fetch the timescale on screen,
+// and cache by filename, so switching season costs one small fetch the first
+// time and nothing after.
 //
-// index.json is the manifest: 72 counties with their per-timescale year ranges,
-// 62 KB. It is loaded up front so the county picker and the year picker can be
-// built without touching a large file.
+// index.json is the manifest -- 72 counties and their per-timescale year
+// ranges, 62 KB -- loaded up front so both pickers can be built without
+// touching a big file.
 
 const cache = new Map(); // file -> Promise<doc>
 const resolved = new Set(); // files whose promise has settled successfully
 
 let indexPromise = null;
 
-/** The county manifest. Fetched once; every later caller gets the same promise. */
+/** The county manifest. Fetched once; later callers get the same promise. */
 export function loadIndex() {
   if (!indexPromise) {
     indexPromise = fetchJson("data/index.json").catch((err) => {
@@ -25,16 +25,15 @@ export function loadIndex() {
   return indexPromise;
 }
 
-/** `55025_dane_winter.json` -- the one rule for building a document's name. */
+/** `55025_dane_winter.json`. The only place a document name gets built. */
 export function fileNameFor(county, timescale) {
   return `${county.fips}_${slugFor(county)}_${timescale}.json`;
 }
 
 /**
- * The generator's slug rule: drop a trailing " County", lowercase, collapse
- * every run of non-alphanumerics to a single hyphen, trim the ends. "St. Croix
- * County" becomes "st-croix", not "st.-croix", which is the case that catches a
- * naive slugifier.
+ * Mirrors the generator's slug rule: drop a trailing " County", lowercase,
+ * collapse runs of non-alphanumerics to one hyphen, trim the ends. The case to
+ * watch is "St. Croix County" -- it has to come out "st-croix", not "st.-croix".
  */
 export function slugFor(county) {
   return county.name
@@ -45,9 +44,9 @@ export function slugFor(county) {
 }
 
 /**
- * Load (or return the cached) document for a county and timescale. Concurrent
- * callers share one in-flight promise, so a fast double-click on a control
- * cannot start two fetches for the same file.
+ * The document for a county and timescale, cached. Concurrent callers share the
+ * in-flight promise, so hammering a control can't start two fetches for the
+ * same file.
  */
 export function loadCounty(county, timescale) {
   const file = fileNameFor(county, timescale);
@@ -67,9 +66,8 @@ export function loadCounty(county, timescale) {
 }
 
 /**
- * True only once a document is in memory. Used to decide whether a change of
- * county or season needs the loading state at all -- going back to something
- * already viewed should be instant and silent.
+ * True once a document is actually in memory. Lets the caller skip the loading
+ * state -- going back to something you've already viewed should be instant.
  */
 export function isLoaded(county, timescale) {
   return resolved.has(fileNameFor(county, timescale));

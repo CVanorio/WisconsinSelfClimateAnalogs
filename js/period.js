@@ -1,15 +1,14 @@
 // Timescales, and how a period is named.
 //
-// Schema v2 splits each county into five files: one annual and one per season.
-// Everything downstream reads identically -- diff, rank and position mean the
-// same things, and analogs is still year-ascending. Only the file you load, and
-// the words you put around a year, change.
+// Schema v2 splits each county into five files: one annual, one per season.
+// Everything downstream reads the same either way -- diff, rank and position
+// mean what they always meant, analogs is still year-ascending. All that
+// changes is which file you load and the words you put around a year.
 //
-// The awkward one is winter, which spans the year boundary: "winter 2012" is
-// December 2011 plus January and February 2012. Calling that "Winter 2012" in
-// the UI is ambiguous, so it is always written "Winter 2011-12". Nothing else
-// in the codebase should be constructing that string by hand -- use
-// periodLabel() and yearLabel() so the one rule lives in one place.
+// Winter is the awkward one, since it crosses the year boundary: "winter 2012"
+// is December 2011 plus January and February 2012. "Winter 2012" is ambiguous
+// on screen, so it's always written "Winter 2011-12". Don't build that string
+// by hand anywhere else -- go through yearLabel() or periodLabel().
 
 export const TIMESCALES = [
   { id: "yearly", label: "Annual", adjective: "annual" },
@@ -31,17 +30,17 @@ export function timescaleOf(id) {
   return BY_ID.get(id) || BY_ID.get(DEFAULT_TIMESCALE);
 }
 
-/** True when a period is labelled across two years, i.e. winter. */
+/** True when a period gets labelled across two years -- i.e. winter. */
 function spansBoundary(doc) {
   return doc?.meta?.seasonSpansYearBoundary === true;
 }
 
 /**
- * The year on its own, as the reader should see it.
+ * The year on its own, as a reader should see it.
  *   yearly / spring / summer / fall -> "2012"
  *   winter                          -> "2011-12"
  *
- * Used wherever a year appears without its season named: axis annotations, the
+ * For anywhere a year shows up without its season named: axis annotations, the
  * year picker, the rows of the closest-matches chart.
  */
 export function yearLabel(doc, year) {
@@ -51,8 +50,8 @@ export function yearLabel(doc, year) {
 
 /**
  * The period with its season named: "2012", "Winter 2011-12", "Summer 2012".
- * Used where the period stands alone and the season would not otherwise be
- * obvious from context.
+ * For places where the period stands alone and context wouldn't give away
+ * which season it is.
  */
 export function periodLabel(doc, year) {
   const t = timescaleOf(doc?.meta?.timeType);
@@ -61,23 +60,23 @@ export function periodLabel(doc, year) {
 }
 
 /**
- * "annual temperature", "winter temperature", "summer precipitation" -- the
- * measure with its timescale, for use inside a sentence.
+ * The measure with its timescale, for dropping into a sentence: "annual
+ * temperature", "winter temperature", "summer precipitation".
  */
 export function measurePhrase(doc, variable) {
   const t = timescaleOf(doc?.meta?.timeType);
   return `${t.adjective} ${variable}`;
 }
 
-/** Sentence-case form of the above, for the start of a title or headline. */
+/** Same thing, capitalized, for the start of a title or headline. */
 export function measurePhraseCap(doc, variable) {
   const s = measurePhrase(doc, variable);
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
 /**
- * Which months a period covers, spelled out. Yearly has no month list; seasons
- * carry three, and winter's first entry is the PREVIOUS December.
+ * Which months a period covers, spelled out. Yearly ships no month list;
+ * seasons carry three, and winter's first entry is the PREVIOUS December.
  */
 const MONTH_NAMES = {
   "01": "January", "02": "February", "03": "March", "04": "April",

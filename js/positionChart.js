@@ -1,24 +1,22 @@
 // Position chart -- where the selected year sits between the county's records.
 // FRONTEND.md §7.
 //
-// A single axis: record low, the 1991–2020 average, record high, and a marker
-// for the selected year.
+// One axis: record low, the 1991–2020 average, record high, and a marker for
+// the selected year.
 //
-// The axis is LINEAR in the measured units: evenly-spaced degrees (or inches)
-// from the record low to the record high, and the average tick sits wherever it
-// actually falls. The schema also ships `position.centered`, a piecewise scale
-// that forces the average to exactly 0.5, and this chart deliberately does not
-// use it.
+// The axis is LINEAR in measured units -- evenly spaced degrees (or inches)
+// from record low to record high, with the average tick wherever it actually
+// lands. The schema also ships `position.centered`, a piecewise scale that
+// forces the average to exactly 0.5. We don't use it.
 //
-// The difference is real. Dane's temperature record runs 41.27 → 50.73, whose
-// geometric midpoint is 46.00, but the 1991–2020 average is 46.84 -- noticeably
-// right of center. Pinning the average to the middle would compress the cool
-// half of the scale and stretch the warm half, so equal distances on screen
-// would mean unequal numbers of degrees. Drawing it at its true position keeps
-// distance on the rail proportional to degrees everywhere.
+// The gap between the two is real: Dane's temperature record runs 41.27 →
+// 50.73, midpoint 46.00, but the 1991–2020 average is 46.84 -- visibly right of
+// center. Pinning the average to the middle compresses the cool half of the
+// scale and stretches the warm half, so equal distances on screen would stand
+// for unequal numbers of degrees.
 //
-// The two must never be mixed: `centered` positions on a linear axis, or the
-// reverse, puts the marker and the average tick in visible contradiction.
+// Never mix them. `centered` values on a linear axis (or the reverse) puts the
+// marker and the average tick in visible contradiction.
 
 import { COLORS, POLES, svg, append } from "./theme.js";
 import { valueFor, anomalyVsNormal } from "./derive.js";
@@ -28,10 +26,10 @@ import * as tooltip from "./tooltip.js";
 
 const W = 460;
 
-// Tall enough for the average's label to drop to a second row when it would
-// collide with a record's. Most timescales never use it, but reserving the space
-// unconditionally keeps the card's height from changing as the reader switches
-// season, which would shove the whole grid around.
+// Leaves room for the average's label to drop to a second row when it would
+// collide with a record's. Most timescales never need it, but reserving the
+// space always keeps the card from changing height as you switch season, which
+// would shove the whole grid around.
 const H = 112;
 const ROW_DROP = 26;
 const PAD = 34;
@@ -40,13 +38,13 @@ const RAIL_W = W - PAD * 2;
 const MID_Y = 24; // the rail's baseline
 const CAP_H = 9; //  half-height of the serif end markers
 
-// Text rows. Values sit on one baseline and their captions on the next; the gap
-// has to clear the font's em box, not just the glyphs, or the two rows touch.
+// Values on one baseline, their captions on the next. The gap has to clear the
+// font's em box rather than just the glyphs, or the rows touch.
 //
-// The selected year and its value are NOT repeated above the marker. The
-// headline states them, the hero chart is titled with them, and repeating them
-// a third time cost this card ~50px of height that the ranked chart needed. The
-// marker's tooltip still carries them.
+// The selected year and its value are NOT repeated above the marker -- the
+// headline says them and the hero chart is titled with them, and a third copy
+// cost this card ~50px of height that the ranked chart wanted. They're still in
+// the marker's tooltip.
 const VALUE_Y = 54;
 const LABEL_Y = 73;
 
@@ -82,22 +80,22 @@ export function renderPosition(host, ctx, subEl) {
 
   const x = (t) => RAIL_X + t * RAIL_W;
 
-  // Both positions come off the same linear scale. `p.linear` is the target
-  // year's; the average's is computed the same way from the records, so the two
-  // cannot drift apart.
+  // Both positions come off the same linear scale -- `p.linear` for the target
+  // year, and the average computed the same way from the records, so the two
+  // can't drift apart.
   const span = rec.high - rec.low;
   const meanT = span > 0 ? (normals.mean - rec.low) / span : 0.5;
   const centerX = x(clamp01(meanT));
   const markerX = x(clamp01(p.linear));
 
   // ------------------------------------------------------------------ rail --
-  // A ruled line with serif end markers, so both ends of the record are
-  // unmistakable. A filled pill reads as a progress bar -- as though the value
-  // accumulated from the left end -- when what this shows is a position on a
-  // scale.
-  // Two segments meeting at the average, rather than one rule straight through.
-  // The break is what makes the average read as the hinge of the scale: this
-  // side of it is cooler than normal, that side is warmer.
+  // A ruled line with serif ends, so both ends of the record are unmistakable.
+  // A filled pill would read as a progress bar, as if the value accumulated
+  // from the left, when this is a position on a scale.
+  //
+  // Two segments meeting at the average rather than one rule straight through.
+  // The break is what makes the average read as the hinge: this side of it is
+  // cooler than normal, that side is warmer.
   append(
     root,
     svg("line", { class: "rail-line", x1: RAIL_X, x2: centerX, y1: MID_Y, y2: MID_Y }),
@@ -112,8 +110,8 @@ export function renderPosition(host, ctx, subEl) {
     })
   );
 
-  // The stretch between the average and the selected year, in the pole color:
-  // how far from normal, and which way. Everything outside it stays neutral.
+  // The stretch from the average to the selected year, in the pole color: how
+  // far from normal and which way. Everything outside it stays neutral.
   if (Math.abs(markerX - centerX) > 0.5) {
     root.appendChild(
       svg("line", {
@@ -128,8 +126,8 @@ export function renderPosition(host, ctx, subEl) {
   }
 
   // ------------------------------------------------------------ center tick --
-  // The center tick runs through the rail so the average reads as a threshold,
-  // not just another labeled point.
+  // Runs through the rail rather than stopping at it, so the average reads as a
+  // threshold instead of just another labeled point.
   const chrome = svg("g", { "aria-hidden": "true" });
   chrome.appendChild(
     svg("line", {
@@ -141,13 +139,12 @@ export function renderPosition(host, ctx, subEl) {
     })
   );
 
-  // Records below the ends, the average below its tick. The three sit on one
-  // row where they fit, but the average is at its true position on the scale,
-  // which for some timescales is close to an end: winter's mean is 22.17 on an
-  // 11.10-to-30.67 record, i.e. 57% along, and its labels are wider because the
-  // record years read "2023-24". Where the average's label would run into an
-  // end's, it drops to a second row with a short leader rather than being
-  // nudged off the tick it is marking.
+  // Records under the ends, the average under its tick, all on one row where
+  // they fit. They don't always fit: the average sits at its true position,
+  // which for some timescales crowds an end -- winter's mean is 22.17 on an
+  // 11.10-to-30.67 record, 57% along, with wider labels since the record years
+  // read "2023-24". When it would collide, the average's label drops to a
+  // second row with a short leader rather than sliding off the tick it marks.
   const lowLabel = `${cap(poles.belowMost)} · ${listAnd(rec.lowYears.map((y) => yearLabel(doc, y)))}`;
   const highLabel = `${cap(poles.aboveMost)} · ${listAnd(rec.highYears.map((y) => yearLabel(doc, y)))}`;
   const meanValue = `${normals.mean.toFixed(2)} ${unit}`;
@@ -193,11 +190,11 @@ export function renderPosition(host, ctx, subEl) {
       r: 7,
       fill: markerColor,
       stroke: COLORS.surface,
-      "stroke-width": 2, // surface ring keeps the dot legible on top of the span
+      "stroke-width": 2, // a surface ring keeps the dot legible over the span
     })
   );
 
-  // A generous hit target -- the marker itself is 14px, below the ~24px minimum.
+  // A generous hit target; the marker itself is 14px, under the ~24px minimum.
   const hit = svg("rect", {
     class: "hit",
     x: Math.max(RAIL_X - 12, markerX - 16),
@@ -205,10 +202,10 @@ export function renderPosition(host, ctx, subEl) {
     width: 32,
     height: 32,
     tabindex: "0",
-    role: "img", // hoverable and focusable, but not clickable
+    role: "img", // hoverable and focusable, but nothing to click
     "aria-label": `${yearLabel(doc, targetYear)}: ${value.toFixed(2)} ${unit}`,
   });
-  // Everything that used to sit as standing copy under the chart lives here now.
+  // All the numbers that used to be standing copy under the chart.
   const html = `
     <div class="tt-head"><span class="tt-year">${yearLabel(doc, targetYear)}</span>
       <span class="tt-value">${fmtValue(value, doc, variable)}</span></div>
@@ -229,8 +226,8 @@ export function renderPosition(host, ctx, subEl) {
 
   host.appendChild(root);
 
-  // General, not selection-specific: this hangs off a title that can be hovered
-  // at any time. The numbers for the current year live in the marker's tooltip.
+  // General, never selection-specific -- this hangs off a title that can be
+  // hovered at any time. This year's numbers are in the marker's tooltip.
   if (subEl) {
     subEl.textContent =
       "The line runs from the county's record low to its record high. The mark crossing it is " +
@@ -256,10 +253,10 @@ function clamp01(v) {
 }
 
 /**
- * Rough width of a rendered string, in SVG units. Good enough to decide whether
- * two labels would collide: the alternative is measuring in the DOM, which means
- * rendering, reading back and re-rendering on every draw. Deliberately runs a
- * little wide so the check errs toward separating labels.
+ * Rough width of a rendered string, in SVG units. Only used to guess whether
+ * two labels would collide -- measuring for real means rendering, reading back
+ * and re-rendering on every draw. Runs a little wide on purpose, so the check
+ * errs toward separating labels.
  */
 function estWidth(text, fontSize) {
   return text.length * fontSize * 0.56;

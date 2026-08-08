@@ -28,33 +28,71 @@ python -m http.server 8080
 Any static server does: `npx serve`, `php -S localhost:8080`, VS Code's Live Server, or dropping the
 folder onto a real web host.
 
-## Getting the data
+## Deploying
 
-`data/` holds the pipeline's output from the backend repo: **361 files, about 550 MB** -- one
-`index.json` plus five documents per county, one per time frame. It is gitignored, being reproducible
-output rather than source, so a fresh clone starts empty:
+Live at **https://cvanorio.github.io/WisconsinSelfClimateAnalogs/**, served by GitHub Pages from
+`main` at the repository root. There is no build step, so a push is a deploy.
+
+Two things make that work, and both are easy to undo by accident:
+
+- **Every path in the app is relative** -- `css/dashboard.css`, `js/app.js`, `data/index.json`. A
+  project Pages site is served from `/WisconsinSelfClimateAnalogs/`, not from the domain root, so a
+  single leading slash anywhere would 404 in production while still working locally.
+- **`.nojekyll`** turns off Jekyll. Without it Pages runs a Jekyll build over 361 JSON files on every
+  push, for a site that needs no templating and would rather not spend the build minutes.
+
+Pages caps a published site at 1 GB, so 561 MB leaves room but not unlimited room; a second measure
+or a finer time frame is the kind of change that would need this rechecked.
+
+## The data
+
+`data/` holds the pipeline's output from the backend repo: **361 files, 561 MB** -- one `index.json`
+plus five documents per county, one per time frame. It is **committed**, because GitHub Pages serves
+the site straight out of the repo and a static site has nowhere else to keep it.
+
+561 MB is the working tree, not the download. The documents are repetitive JSON and delta to about
+**12%**, so a clone pulls roughly **67 MB**.
+
+To refresh it, regenerate from the
+[`ClimateAnalogDBandAPI`](https://github.com/CVanorio/ClimateAnalogDBandAPI) repo root and copy the
+output over:
 
 ```powershell
-New-Item -ItemType Directory -Force data
+node selfAnalogs/index.js      # re-downloads the newest NOAA release
 Copy-Item "..\ClimateAnalogDBandAPI\selfAnalogs\outputs\*.json" data\
 ```
 
-That assumes the pipeline repo sits beside this one. To regenerate the outputs first, from the
-[`ClimateAnalogDBandAPI`](https://github.com/CVanorio/ClimateAnalogDBandAPI) repo root:
+That assumes the pipeline repo sits beside this one. There is no generated county list to keep in
+step: the app reads `data/index.json` at startup, which carries all 72 counties and their
+per-time-frame year ranges in 62 KB.
+
+### It is 98% derived, if that ever becomes a problem
+
+Every `targets` entry -- `diff`, `rank` and all four `position` fields -- is exactly reproducible from
+the 28 KB `meta` block. Checked, not assumed: 136,764 diff/rank pairs across four counties and four
+time frames reproduce with zero mismatches, tie structure included, and
 
 ```
-node selfAnalogs/index.js      # re-downloads the newest NOAA release
+diff        = series[analog][v] − series[target][v]     rounded to 2dp
+rank        = competition rank of |diff|
+linear      = (x − low) / (high − low)
+centered    = piecewise about the mean, pinning it to 0.5
+rankExtreme = count of years above x, plus 1
+percentile  = 100 × (n − rankExtreme + 1) / n
 ```
 
-There is no generated county list to keep in step: the app reads `data/index.json` at startup, which
-carries all 72 counties and their per-time-frame year ranges in 62 KB.
+So `targets` is 1,578 KB of the 1,606 KB in a typical file, and dropping it would take the repo from
+561 MB to about 10 MB. That was rejected on purpose: `js/derive.js` does no climate math, the
+pipeline is the single verified source of every number on screen, and 67 MB is an affordable price
+for keeping it that way. If the repo ever does need to shrink, this is the lever, and the formulas
+above are the whole job.
 
-## Serve it gzipped
+## Compression
 
-Each document is minified JSON that compresses to roughly **200 KB gzipped** -- the file repeats the
-same key names ~17,000 times, which is exactly what gzip eats. This is by far the biggest lever on
-load time. `python -m http.server` does not compress, so local loads feel slower than production
-should; verify the real host has compression on for `application/json`.
+Each document is minified JSON that compresses to roughly **200 KB gzipped** -- it repeats the same
+key names ~17,000 times, which is exactly what gzip eats. This is by far the biggest lever on load
+time. GitHub Pages gzips `application/json` automatically, so production gets this for free.
+`python -m http.server` does not compress, so local loads feel slower than the deployed site.
 
 Only the time frame on screen is ever fetched, and every file is cached by name, so switching season
 costs one small fetch the first time and nothing afterwards.
@@ -321,5 +359,6 @@ js/
   rankedChart.js      the six closest matches
   positionChart.js    record low -> average -> record high
   tooltip.js          one shared tooltip
-data/                 index.json + 360 county documents (gitignored)
+data/                 index.json + 360 county documents (committed; 561 MB)
+.nojekyll             tell GitHub Pages to skip the Jekyll build
 ```

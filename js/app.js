@@ -1,9 +1,8 @@
 // State, controls and wiring.
 //
-// One state object, one render(). Every control writes to state and calls
-// render() -- there is no partial-update path, because a full re-render of three
-// small charts off already-loaded data is imperceptible and a partial one is
-// where stale-view bugs live.
+// One state object, one render(). Controls mutate state and call render();
+// there's no partial-update path. Redrawing three small charts from data that's
+// already in memory is fast enough that it isn't worth the stale-view bugs.
 
 import { loadIndex, loadCounty, isLoaded, fileNameFor } from "./data.js";
 import { targetYears, bestMatches } from "./derive.js";
@@ -43,12 +42,12 @@ const DEFAULT_FIPS = "55025"; // Dane County
 const state = {
   fips: DEFAULT_FIPS,
   timescale: DEFAULT_TIMESCALE,
-  year: null, // set from the loaded document -- ranges differ per timescale
+  year: null, // set on load -- the year range differs per timescale
   variable: "temperature",
   doc: null,
 };
 
-// The county manifest from data/index.json. Populated before the first render.
+// From data/index.json. Filled in before the first render.
 let counties = [];
 
 function countyByFips(fips) {
@@ -56,8 +55,8 @@ function countyByFips(fips) {
 }
 
 /* ------------------------------------------------------------- URL state -- */
-// Shareable links matter for an office that publishes figures: a colleague
-// should be able to open the exact view you were looking at.
+// The URL holds the whole view, so you can send someone the exact chart you're
+// looking at. That matters for an office that publishes figures.
 
 function readUrl() {
   const q = new URLSearchParams(location.search);
@@ -98,13 +97,13 @@ function buildTimescaleSelect() {
 }
 
 /**
- * Year options come from the loaded document, newest first.
+ * Year options from the loaded document, newest first.
  *
- * The range genuinely differs per timescale and must not be hardcoded: winter
- * starts in 1896 because December 1894 does not exist, while winter and spring
- * already reach 2026 because their months are complete when summer's and fall's
- * are not. Option labels go through yearLabel(), so a winter option reads
- * "2011-12" while its value stays the single year the schema keys on.
+ * Never hardcode this range -- it really does differ per timescale. Winter
+ * starts in 1896 (December 1894 doesn't exist), and winter and spring already
+ * reach 2026 while summer and fall don't. Labels go through yearLabel() so a
+ * winter option reads "2011-12", but the value stays the single year the
+ * schema keys on.
  */
 function buildYearSelect(doc) {
   const years = targetYears(doc).reverse();
@@ -130,23 +129,16 @@ function fillSlots(doc) {
 }
 
 /**
- * The two side cards name the measure in their own titles, written into the
- * sentence rather than tacked on as a badge: either can be lifted into a slide
- * deck on its own, and "Closest matches" alone would not say of what.
+ * The side cards name the measure inside their own titles -- either one can be
+ * lifted into a slide deck alone, and "Closest matches" wouldn't say of what.
+ * The hero title stays short because the headline sits directly above it and
+ * already reads "Annual temperature for 1973 in Dane County, WI".
  */
 function setTitles(doc) {
   const m = measurePhrase(doc, state.variable);
   const y = yearLabel(doc, state.year);
-  // The hero title stays short: the headline directly above it already reads
-  // "Annual temperature for 1973 in Dane County, WI...", and repeating that on
-  // the card underneath is the same sentence twice in two type sizes. The two
-  // side cards keep the full naming, since they sit away from the headline and
-  // have to be self-describing on their own.
   const titles = {
-    // "Difference" rather than "compared to": the bars are a subtraction, and
-    // the measure is not repeated here because the headline sits directly above
-    // this card and already names it. The two side cards do name it, since
-    // either can be lifted out on its own.
+    // "Difference", not "compared to" -- the bars are a subtraction.
     hero: `Every year's difference from ${y}`,
     ranked: `Closest ${m} matches to ${y}`,
     position: `${measurePhraseCap(doc, state.variable)} for ${y} compared to normal`,
@@ -157,10 +149,10 @@ function setTitles(doc) {
 }
 
 /**
- * "Dane County, WI". The state has to be on the page somewhere a reader will
- * actually see it: a chart lifted into a slide deck otherwise says only "Dane
- * County", and there are Dane counties, Jackson counties and Monroe counties in
- * several states. Every county in this dataset is Wisconsin by construction.
+ * "Dane County, WI". Several states have a Dane, a Jackson and a Monroe county,
+ * so the state has to appear somewhere a reader will see it -- otherwise a
+ * chart pulled into a slide deck just says "Dane County". Everything in this
+ * dataset is Wisconsin by construction.
  */
 function countyPlace(doc) {
   return `${doc.county.name}, WI`;
@@ -178,9 +170,8 @@ function renderHeadline(doc) {
   const target = doc.targets[String(state.year)];
   const best = bestMatches(target, state.variable);
 
-  // One sentence, carrying the measure, the year, the county and the answer.
-  // This is the line a reader quotes, so it has to stand alone; the qualifier
-  // that used to sit beneath it is gone, since the tooltips carry the numbers.
+  // One sentence: measure, year, county, answer. This is the line a reader
+  // quotes, so it has to stand on its own. The numbers are in the tooltips.
   el.headline.replaceChildren();
   el.headline.append(
     `${measurePhraseCap(doc, state.variable)} for ${yearLabel(doc, state.year)} in ` +
@@ -190,10 +181,9 @@ function renderHeadline(doc) {
     })
   );
 
-  // Deliberately free of the current county, year and measure. The explainer
-  // hangs off a title the reader can hover at any time, so anything specific to
-  // the selection would read as stale the moment the selection changes. What is
-  // specific belongs in the bar tooltips.
+  // Says nothing about the current county, year or measure. This explainer
+  // hangs off a title you can hover at any time, so anything selection-specific
+  // would go stale the moment the selection changes -- that lives in tooltips.
   el.heroSub.textContent =
     "Each bar is one year's value minus the selected year's. Above the line is warmer or " +
     "wetter, below is cooler or drier. Hover a bar for its value and difference.";
@@ -217,17 +207,16 @@ function render() {
 let loadToken = 0;
 
 /**
- * Load whatever county and timescale `state` currently names, then render.
- * Both controls route through here, because both change which file is needed.
+ * Load whatever county and timescale `state` names, then render. The county and
+ * timescale controls both come through here, since both change the file needed.
  */
 async function loadCurrent({ pushUrl = true } = {}) {
   const county = countyByFips(state.fips);
   const token = ++loadToken;
 
-  // Hold the previous render at reduced opacity rather than blanking to a
-  // skeleton -- no layout jump, and the old numbers stay readable while the new
-  // ones arrive. Skipped entirely when the file is already in memory, which is
-  // what makes switching back to a season you have already seen instant.
+  // Dim the previous render instead of blanking to a skeleton: no layout jump,
+  // and the old numbers stay readable until the new ones land. Skipped when the
+  // file is already cached, so revisiting a season is instant and silent.
   if (!isLoaded(county, state.timescale)) el.grid.classList.add("is-loading");
 
   try {
@@ -313,11 +302,10 @@ window.addEventListener("popstate", () => {
   loadCurrent({ pushUrl: false });
 });
 
-// Chart subheads live in the title's tooltip rather than as standing text under
-// it. They explain how to read the chart, which is a question you ask once --
-// permanent copy for a once-asked question is what makes a dashboard feel busy.
-// The text stays in the DOM (visually hidden, wired up with aria-describedby),
-// so screen readers and keyboard users get it without hovering.
+// Chart subheads hang off the title on hover instead of sitting under it as
+// standing text. How to read a chart is a question you ask once, and permanent
+// copy for it is what makes a dashboard feel busy. The text is still in the DOM
+// (visually hidden, aria-describedby), so screen readers get it without hover.
 for (const title of document.querySelectorAll(".card-title")) {
   const sub = document.getElementById(title.getAttribute("aria-describedby"));
   const show = (x, y) => tooltip.showHtml(`<div class="tt-note">${sub.textContent.trim()}</div>`, x, y);
@@ -331,13 +319,13 @@ for (const title of document.querySelectorAll(".card-title")) {
   title.addEventListener("blur", tooltip.hide);
 }
 
-// A scrolled page moves the chart under a pinned tooltip; drop it rather than
-// letting it point at the wrong bar.
+// Scrolling slides the chart out from under a pinned tooltip, so drop it rather
+// than leave it pointing at the wrong bar.
 window.addEventListener("scroll", tooltip.hide, { passive: true });
 
-// The hero chart measures its own box rather than scaling a fixed viewBox, so a
-// resize has to re-lay it out. Debounced, and only when the box really changed --
-// re-rendering feeds back into the observer otherwise.
+// The hero measures its own box instead of scaling a fixed viewBox, so a resize
+// means a re-layout. Debounced, and only on a real size change -- otherwise the
+// re-render feeds straight back into the observer.
 let heroBox = { w: 0, h: 0 };
 let resizeTimer = 0;
 new ResizeObserver(([entry]) => {
@@ -354,8 +342,8 @@ new ResizeObserver(([entry]) => {
 
 /* ------------------------------------------------------------------ boot -- */
 
-// index.json first: 62 KB of county names and per-timescale year ranges, enough
-// to build the pickers without touching a 1.5 MB document.
+// index.json first: 62 KB of county names and year ranges, enough to build the
+// pickers without pulling down a 1.5 MB county document.
 loadIndex()
   .then((index) => {
     counties = index.counties.slice().sort((a, b) => a.name.localeCompare(b.name));
