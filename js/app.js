@@ -1,8 +1,4 @@
-// State, controls and wiring.
-//
-// One state object, one render(). Controls mutate state and call render();
-// there's no partial-update path. Redrawing three small charts from data that's
-// already in memory is fast enough that it isn't worth the stale-view bugs.
+// State, controls and wiring. One state object, one render().
 
 import { loadIndex, loadCounty, isLoaded, fileNameFor } from "./data.js";
 import { targetYears, bestMatches } from "./derive.js";
@@ -39,34 +35,31 @@ const dom = {
 const DEFAULT_FIPS = "55025"; // Dane County
 const MEASURES = ["temperature", "precipitation"];
 
-// Re-laying out the hero on every resize frame is wasted work, and a change
-// smaller than this is not one anybody can see.
 const RESIZE_DEBOUNCE_MS = 80;
-const RESIZE_EPSILON_PX = 2;
+const RESIZE_EPSILON_PX = 2; // size changes smaller than this are ignored
 
 const state = {
   fips: DEFAULT_FIPS,
   timescale: DEFAULT_TIMESCALE,
-  year: null, // set on load -- the year range differs per timescale
+  year: null, // set on load; the range differs per timescale
   variable: "temperature",
   doc: null,
 };
 
-// From data/index.json. Filled in before the first render.
+// From data/index.json, filled in before the first render.
 let counties = [];
 
 function countyByFips(fips) {
   return counties.find((county) => county.fips === fips) || counties[0];
 }
 
-/** What every chart needs to draw the current selection. */
+/** What the charts need to draw the current selection. */
 function currentContext() {
   return { doc: state.doc, variable: state.variable, targetYear: state.year };
 }
 
 /* ------------------------------------------------------------- URL state -- */
-// The URL holds the whole view, so you can send someone the exact chart you're
-// looking at. That matters for an office that publishes figures.
+// The URL stores the current view, so a link opens the same chart.
 
 function readUrl() {
   const params = new URLSearchParams(location.search);
@@ -112,21 +105,13 @@ function buildTimescaleSelect() {
   dom.timescaleSelect.value = state.timescale;
 }
 
-/**
- * Year options from the loaded document, newest first.
- *
- * Never hardcode this range -- it really does differ per timescale. Winter
- * starts in 1896 (December 1894 doesn't exist), and winter and spring already
- * reach 2026 while summer and fall don't. Labels go through yearLabel() so a
- * winter option reads "2011-12", but the value stays the single year the
- * schema keys on.
- */
+/** Year options, newest first. The range differs per timescale. */
 function buildYearSelect(doc) {
   const years = targetYears(doc).reverse();
   dom.yearSelect.replaceChildren(
     ...years.map((year) => new Option(yearLabel(doc, year), String(year)))
   );
-  // Keep the year across a timescale change where the new range still has it.
+  // Keep the year across a timescale change when the new range still has it.
   if (!years.includes(state.year)) state.year = years[0];
   dom.yearSelect.value = String(state.year);
 }
@@ -146,26 +131,19 @@ function fillSlots(doc) {
   setTitles(doc);
 }
 
+/** Write a value into every [data-slot="name"] element. */
 function fillSlot(name, value) {
   for (const node of document.querySelectorAll(`[data-slot="${name}"]`)) {
     node.textContent = String(value);
   }
 }
 
-/**
- * The measure is named once, in the headline directly above these cards. Three
- * cards each repeating "annual temperature" put the same phrase on screen four
- * times, and the measure toggle in the controls already says which one is live.
- *
- * The tradeoff is that a card screenshotted on its own no longer says which
- * measure it shows -- the headline has to come with it.
- */
+/** The three card titles. The measure is named in the headline. */
 function setTitles(doc) {
   const year = yearLabel(doc, state.year);
   const titles = {
     hero: `How each year compares to ${year}`,
-    // Counted from the chart's own limit, so the two can't drift apart.
-    ranked: `Top ${ROW_LIMIT} matches`,
+    ranked: `Top ${ROW_LIMIT} matches`, // from the chart's own row limit
     position: `${year} compared to normal`,
   };
   for (const node of document.querySelectorAll(".card-title-text")) {
@@ -173,12 +151,7 @@ function setTitles(doc) {
   }
 }
 
-/**
- * "Dane County, WI". Several states have a Dane, a Jackson and a Monroe county,
- * so the state has to appear somewhere a reader will see it -- otherwise a
- * chart pulled into a slide deck just says "Dane County". Everything in this
- * dataset is Wisconsin by construction.
- */
+/** Adds the state: "Dane County, WI". */
 function countyPlace(doc) {
   return `${doc.county.name}, WI`;
 }
@@ -187,8 +160,7 @@ function renderHeadline(doc) {
   const target = doc.targets[String(state.year)];
   const best = bestMatches(target, state.variable);
 
-  // One sentence: measure, year, county, answer. This is the line a reader
-  // quotes, so it has to stand on its own. The numbers are in the tooltips.
+  // One sentence: measure, year, county, answer.
   dom.headline.replaceChildren();
   dom.headline.append(
     `${measurePhraseCap(doc, state.variable)} for ${yearLabel(doc, state.year)} in ` +
@@ -198,9 +170,7 @@ function renderHeadline(doc) {
     })
   );
 
-  // Says nothing about the current county, year or measure. This explainer
-  // hangs off a title you can hover at any time, so anything selection-specific
-  // would go stale the moment the selection changes -- that lives in tooltips.
+  // How to read the hero chart.
   dom.heroSub.textContent =
     "Each bar is one year's value minus the selected year's. Above the line is warmer or " +
     "wetter, below is cooler or drier. Hover over a bar for its value and difference.";
@@ -219,20 +189,15 @@ function render() {
 
 /* ----------------------------------------------------------- county load -- */
 
-// Bumped on every load so a slow fetch that lost the race can tell it lost.
+// Identifies the newest load; earlier ones bail out.
 let loadToken = 0;
 
-/**
- * Load whatever county and timescale `state` names, then render. The county and
- * timescale controls both come through here, since both change the file needed.
- */
+/** Load the county and timescale named in `state`, then render. */
 async function loadCurrent({ pushUrl = true } = {}) {
   const county = countyByFips(state.fips);
   const token = ++loadToken;
 
-  // Dim the previous render instead of blanking to a skeleton: no layout jump,
-  // and the old numbers stay readable until the new ones land. Skipped when the
-  // file is already cached, so revisiting a season is instant and silent.
+  // Dim the previous render while loading. Skipped when the file is cached.
   if (!isLoaded(county, state.timescale)) dom.grid.classList.add("is-loading");
 
   try {
@@ -250,6 +215,7 @@ async function loadCurrent({ pushUrl = true } = {}) {
   }
 }
 
+/** Replace the chart grid with a load failure message. */
 function showError(county, err) {
   const file = county ? fileNameFor(county, state.timescale) : "data/index.json";
   const box = document.createElement("div");
@@ -321,12 +287,7 @@ function wireControls() {
   });
 }
 
-/**
- * Chart subheads hang off the title on hover instead of sitting under it as
- * standing text. How to read a chart is a question you ask once, and permanent
- * copy for it is what makes a dashboard feel busy. The text is still in the DOM
- * (visually hidden, aria-describedby), so screen readers get it without hover.
- */
+/** Shows each card's hidden subtitle as a tooltip on its title. */
 function wireTitleExplainers() {
   for (const title of document.querySelectorAll(".card-title")) {
     const sub = document.getElementById(title.getAttribute("aria-describedby"));
@@ -338,11 +299,7 @@ function wireTitleExplainers() {
   }
 }
 
-/**
- * The hero measures its own box instead of scaling a fixed viewBox, so a resize
- * means a re-layout. Debounced, and only on a real size change -- otherwise the
- * re-render feeds straight back into the observer.
- */
+/** Re-renders the hero on resize, debounced and only on a real size change. */
 function wireHeroResize() {
   let lastSize = { width: 0, height: 0 };
   let timer = 0;
@@ -372,12 +329,10 @@ function boot() {
   wireTitleExplainers();
   wireHeroResize();
 
-  // Scrolling slides the chart out from under a pinned tooltip, so drop it
-  // rather than leave it pointing at the wrong bar.
+  // Scrolling moves the chart out from under a pinned tooltip.
   window.addEventListener("scroll", tooltip.hide, { passive: true });
 
-  // index.json first: 62 KB of county names and year ranges, enough to build the
-  // pickers without pulling down a 1.5 MB county document.
+  // index.json holds the county names and year ranges the pickers need.
   return loadIndex()
     .then((index) => {
       counties = index.counties.slice().sort((a, b) => a.name.localeCompare(b.name));

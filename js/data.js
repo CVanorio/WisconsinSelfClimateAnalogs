@@ -1,13 +1,5 @@
-// Loading the index and the county documents.
-//
-// Schema v2 ships five files per county, one per timescale, named
-// <fips>_<slug>_<timescale>.json. We only ever fetch the timescale on screen,
-// and cache by filename, so switching season costs one small fetch the first
-// time and nothing after.
-//
-// index.json is the manifest -- 72 counties and their per-timescale year
-// ranges, 62 KB -- loaded up front so both pickers can be built without
-// touching a big file.
+// Loads index.json and the county documents, one file per county per
+// timescale. Only the timescale on screen is fetched; files are cached by name.
 
 const cache = new Map(); // file -> Promise<doc>
 const resolved = new Set(); // files whose promise has settled successfully
@@ -25,16 +17,12 @@ export function loadIndex() {
   return indexPromise;
 }
 
-/** `55025_dane_winter.json`. The only place a document name gets built. */
+/** `55025_dane_winter.json`. The only place a document name is built. */
 export function fileNameFor(county, timescale) {
   return `${county.fips}_${slugFor(county)}_${timescale}.json`;
 }
 
-/**
- * Mirrors the generator's slug rule: drop a trailing " County", lowercase,
- * collapse runs of non-alphanumerics to one hyphen, trim the ends. The case to
- * watch is "St. Croix County" -- it has to come out "st-croix", not "st.-croix".
- */
+/** Drops " County", lowercases, hyphenates. "St. Croix County" -> "st-croix". */
 export function slugFor(county) {
   return county.name
     .replace(/\s+County$/i, "")
@@ -43,11 +31,7 @@ export function slugFor(county) {
     .replace(/^-+|-+$/g, "");
 }
 
-/**
- * The document for a county and timescale, cached. Concurrent callers share the
- * in-flight promise, so hammering a control can't start two fetches for the
- * same file.
- */
+/** The document for a county and timescale. Concurrent callers share one fetch. */
 export function loadCounty(county, timescale) {
   const file = fileNameFor(county, timescale);
   if (!cache.has(file)) {
@@ -57,7 +41,7 @@ export function loadCounty(county, timescale) {
         return doc;
       })
       .catch((err) => {
-        cache.delete(file); // cache the data, never the failure
+        cache.delete(file); // cache the data, not the failure
         throw err;
       });
     cache.set(file, pending);
@@ -65,10 +49,7 @@ export function loadCounty(county, timescale) {
   return cache.get(file);
 }
 
-/**
- * True once a document is actually in memory. Lets the caller skip the loading
- * state -- going back to something you've already viewed should be instant.
- */
+/** True once a document is in memory, so the caller can skip the loading state. */
 export function isLoaded(county, timescale) {
   return resolved.has(fileNameFor(county, timescale));
 }

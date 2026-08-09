@@ -1,22 +1,15 @@
-// Reading recipes -- FRONTEND.md §4.
+// Reads values out of a county document. diff, rank and position ship
+// precomputed.
 //
-// Nothing here computes a climate value. diff, rank and position ship
-// precomputed in the county documents; these helpers just pick and shape them
-// for display.
-//
-// Three things to keep straight, which is mostly why this module exists:
-//   1. Year keys in `targets` and `meta.series` are STRINGS, but `analogs[].year`
-//      is a NUMBER. Coerce explicitly every time you cross between them.
-//   2. Ranks are competition ranks: ties share a rank and the next one skips.
-//      Best matches are a filter, never analogs[0] or find().
-//   3. diff = analogYear - targetYear. The analog year is the subject.
+// Year keys are strings, analogs[].year is a number. Ranks are competition
+// ranks, so best matches are a filter, not analogs[0]. diff = analog - target.
 
-/** The target-year record. Coerces to the string key the schema uses. */
+/** The target-year record, keyed by the string year the schema uses. */
 export function targetFor(doc, year) {
   return doc.targets[String(year)];
 }
 
-/** Actual measured value for a year, from the single source of truth. */
+/** The measured value for a year. */
 export function valueFor(doc, year, variable) {
   const series = doc.meta.series[String(year)];
   return series ? series[variable] : undefined;
@@ -36,27 +29,14 @@ export function targetYears(doc) {
     .sort((a, b) => a - b);
 }
 
-/**
- * ALL years tied for rank 1, ascending -- there is very often more than one.
- * The dataset has 2,355 rank-1 tie groups, the biggest a five-way tie.
- */
+/** ALL years tied for rank 1, ascending. There is often more than one. */
 export function bestMatches(target, variable) {
   return target.analogs
     .filter((analog) => analog[variable].rank === 1)
     .sort((a, b) => a.year - b.year);
 }
 
-/**
- * Exactly `limit` rows, by rank, MOST RECENT FIRST within a tie.
- *
- * Tied years are equally good matches, so that tiebreak is editorial, not
- * statistical -- a reader is likelier to remember the recent one. It also
- * settles what happens when a tie straddles the cutoff: the list is cut at
- * `limit` and the more recent year survives.
- *
- * So this can drop a year exactly as close as one it shows. Callers should say
- * so; the hero chart highlights every rank-1 year either way.
- */
+/** `limit` rows by rank, most recent first within a tie. */
 export function topMatches(target, variable, limit = 6) {
   return target.analogs
     .filter((analog) => analog[variable].rank <= limit)
@@ -64,11 +44,7 @@ export function topMatches(target, variable, limit = 6) {
     .slice(0, limit);
 }
 
-/**
- * How many years share a rank, counted across the whole record rather than
- * whatever a chart happens to show. A tie whose other half was cut by a row
- * limit is still a tie, and the UI has to be able to say so.
- */
+/** How many years share a rank, across the whole record. */
 export function rankTieCount(target, variable, rank) {
   return target.analogs.reduce(
     (count, analog) => count + (analog[variable].rank === rank ? 1 : 0),
@@ -85,24 +61,8 @@ export function maxAbsDiff(analogs, variable) {
 }
 
 /**
- * Bar-length scale for the ranked chart. Runs from an exact match to the least
- * close year in this county's record for this target year and variable:
- *
- *     scale = max(|diff|) across all 130 analogs
- *     fill  = 1 - |diff| / scale
- *
- * Full bar = a diff of 0, empty bar = the worst match on record. Both ends are
- * real quantities; nothing is stretched to make the bars spread out.
- *
- * The cost: the top six are usually within ~1% of each other on that scale --
- * Dane 1973's span 0.04-0.16 degF against a worst match of 6.33 degF -- so all
- * six bars land between 97% and 100% and look nearly identical. They really are
- * effectively tied, so the ranking is carried by row order and the tooltip
- * rather than by comparing bar lengths.
- *
- * FRONTEND.md §6 wanted to scale against the six shown instead, which spreads
- * them across the full width. Reads better as a ranking, but the baseline is
- * invented and bar length would mean something different in every view.
+ * Rows for the ranked chart. fill = 1 - |diff| / max(|diff|), so a full bar is
+ * an exact match and an empty bar is the worst match on record.
  */
 export function similarityRows(target, variable, limit = 6) {
   const top = topMatches(target, variable, limit);
@@ -116,16 +76,12 @@ export function similarityRows(target, variable, limit = 6) {
   }));
 }
 
-/** The target year's own value minus the 1991-2020 normal. */
+/** The year's value minus the 1991-2020 normal. */
 export function anomalyVsNormal(doc, year, variable) {
   return valueFor(doc, year, variable) - doc.meta.normals[variable].mean;
 }
 
-/**
- * Every analog year flattened to plain values. Unused right now -- the table
- * view it was written for got cut -- but it's the one place that knows how to
- * turn a document into rows, so an export or a table would start here.
- */
+/** Every analog year flattened to plain values. Unused; for a table or export. */
 export function flatRows(doc, target, variable) {
   return target.analogs.map((analog) => ({
     year: analog.year,

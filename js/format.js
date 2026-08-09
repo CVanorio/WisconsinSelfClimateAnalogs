@@ -1,8 +1,5 @@
-// Number, unit and sentence formatting.
-//
-// Two decimals everywhere, because that's what the source values carry.
-// Rounding further hides ties: Dane 1973 has two analogs at -0.04 degF, and at
-// one decimal they'd both read -0.0.
+// Number, unit and sentence formatting. Two decimals everywhere, matching the
+// source values.
 
 const MINUS = "−"; // U+2212 MINUS SIGN, not a hyphen
 
@@ -11,7 +8,7 @@ export const UNIT_SUFFIX = {
   inches: "in",
 };
 
-/** Unit suffix for a variable. Comes from the document, never hardcoded. */
+/** Unit suffix for a variable, read from the document. */
 export function unitOf(doc, variable) {
   return UNIT_SUFFIX[doc.meta.units[variable]] || doc.meta.units[variable];
 }
@@ -34,8 +31,7 @@ export function fmtSigned(diff) {
 
 /** 1 -> "1st", 2 -> "2nd", 21 -> "21st", 111 -> "111th" */
 export function ordinal(n) {
-  // 11th, 12th and 13th break the last-digit rule, and so does every hundred
-  // above them -- 111th, 212th.
+  // 11th, 12th and 13th break the last-digit rule.
   const lastTwo = n % 100;
   if (lastTwo >= 11 && lastTwo <= 13) return `${n}th`;
   switch (n % 10) {
@@ -64,19 +60,7 @@ export function plural(count, word) {
   return `${count} ${word}${count === 1 ? "" : "s"}`;
 }
 
-/**
- * Phrase a diff, following the sign convention diff = analogYear - targetYear.
- *   "0.04 °F cooler than 1973"        (yearly)
- *   "0.04 °F cooler than 2011-12"     (winter)
- *
- * `targetLabel` arrives already formatted, so this never has to know how a
- * period gets named -- period.js owns that.
- *
- * The analog year is the implied subject and isn't repeated; this only ever
- * appears right under that year in a tooltip header. The target period does
- * stay, though. Drop it and "0.04 °F cooler" reads as if the target were the
- * cooler one, which is backwards.
- */
+/** "0.04 °F cooler than 1973". diff = analogYear - targetYear. */
 export function phraseDiff(targetLabel, diff, doc, variable, poles) {
   if (diff === 0) return `An exact match for ${targetLabel}`;
   const word = diff > 0 ? poles.aboveWord : poles.belowWord;

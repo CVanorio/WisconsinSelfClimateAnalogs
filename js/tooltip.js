@@ -1,8 +1,4 @@
 // One tooltip element, shared by every chart.
-//
-// Kept short: year, value, the difference in plain English, and the rank. The
-// 12 monthly values in meta.series don't go here -- a hover card gets read in
-// about a second, and a 12-cell grid doesn't.
 
 import { fmtValue, phraseDiff, ordinal } from "./format.js";
 import { valueFor, rankTieCount } from "./derive.js";
@@ -35,27 +31,14 @@ function place(node, pointerX, pointerY) {
   node.style.top = `${Math.max(VIEWPORT_MARGIN, top)}px`;
 }
 
-/**
- * Where a keyboard-focused element's tooltip should point. A pointer brings its
- * own coordinates; focus has to derive them from the element's box, and the
- * charts want different corners of it.
- */
+/** Where a focused element's tooltip points. */
 export const anchors = {
   center: (box) => [box.left + box.width / 2, box.top + box.height / 2],
   below: (box) => [box.left + box.width / 2, box.bottom],
   topRight: (box) => [box.right, box.top],
 };
 
-/**
- * Show `show(x, y)` on hover AND on keyboard focus, and hide again on the way
- * out. Every hoverable mark in every chart needs exactly this pair; when it was
- * written out longhand in four places, the focus half was the one that got
- * forgotten, which is what makes a chart hover-only.
- *
- * `measure` exists because the element that receives focus is not always the
- * one worth pointing at -- a ranked row is the focus target, but the tooltip
- * should come off its bar.
- */
+/** Show on hover and on focus, hide on the way out. */
 export function bindHover(element, show, { anchor = anchors.center, measure = element } = {}) {
   element.addEventListener("pointerenter", (e) => show(e.clientX, e.clientY));
   element.addEventListener("pointermove", (e) => move(e.clientX, e.clientY));
@@ -64,29 +47,19 @@ export function bindHover(element, show, { anchor = anchors.center, measure = el
   element.addEventListener("blur", hide);
 }
 
-/**
- * "Best match" / "Tied for best match" / "4th closest" / "Tied for 4th closest".
- * The tie is mentioned here rather than on the row itself -- it's a detail about
- * one year, and a badge on every tied row fights the ranking the bars show.
- */
+/** "Best match" / "Tied for best match" / "4th closest" / "Tied for 4th closest". */
 function rankPhrase(target, variable, rank) {
   const tied = rankTieCount(target, variable, rank) > 1;
   if (rank === 1) return tied ? "Tied for best match" : "Best match";
   return `${tied ? "Tied for " : ""}${ordinal(rank)} closest`;
 }
 
-/**
- * Show the tooltip for one analog year.
- * @param {object} ctx    {doc, variable, poles, targetYear}
- * @param {object} analog the record from targets[y].analogs
- */
+/** The tooltip for one analog year. */
 export function showAnalog(ctx, analog, pointerX, pointerY) {
   const { doc, variable, poles, targetYear } = ctx;
   const node = ensureElement();
   const measured = analog[variable];
 
-  // The difference shows up once, in the sentence. A signed number in the
-  // corner as well would be the same fact twice in two notations.
   node.innerHTML = `
     <div class="tt-head">
       <span class="tt-year">${yearLabel(doc, analog.year)}</span>
@@ -121,8 +94,7 @@ export function showTarget(ctx, pointerX, pointerY) {
   place(node, pointerX, pointerY);
 }
 
-/** Escape hatch for callers that build their own body -- the position marker,
- *  and the card-title explainers. */
+/** For callers that build their own body. */
 export function showHtml(html, pointerX, pointerY) {
   const node = ensureElement();
   node.innerHTML = html;

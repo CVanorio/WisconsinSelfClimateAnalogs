@@ -85,7 +85,7 @@ js/
   data.js             fetch and cache
   derive.js           reading recipes; no climate math
   format.js           numbers, units, sentences
-  color.js            Oklab mixing, the diverging ramp
+  color.js            hex mixing, the diverging ramp
   theme.js            palette, ramps, SVG helpers
   heroChart.js        every year vs. the selected year
   rankedChart.js      the six closest matches
