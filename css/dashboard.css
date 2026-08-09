@@ -53,16 +53,16 @@ body {
   line-height: 1.5;
 }
 
-/* One screen, no page scroll. */
+/* Fills a tall window, grows past a short one. When it grows, the whole page
+   scrolls: no card ever gets its own scrollbar. */
 .app {
   max-width: 1800px;
-  height: 100%;
+  min-height: 100%;
   margin: 0 auto;
   padding: 16px 16px 12px;
   display: flex;
   flex-direction: column;
   gap: 0;
-  overflow: hidden;
 }
 
 /* ---------------------------------------------------------------- header -- */
@@ -139,8 +139,9 @@ body {
   grid-template-areas:
     "hero ranked"
     "hero position";
-  /* Spare height goes to the ranked chart. */
-  grid-template-rows: minmax(0, 1fr) auto;
+  /* Spare height goes to the ranked chart. The floor is what pushes the page
+     taller on a short window instead of squashing the cards. */
+  grid-template-rows: minmax(320px, 1fr) auto;
   gap: 14px;
   /* min-height:0 lets this shrink inside the flex column. */
   flex: 1;
@@ -238,11 +239,11 @@ body {
   min-height: 0;
 }
 
-/* Scroll inside the card when the viewport is too short for the rows. */
+/* Flex column, so the rows take the height left after the legend. */
 .card--ranked .chart-slot {
   display: flex;
   flex-direction: column;
-  overflow-y: auto;
+  min-height: 0;
 }
 
 .chart-slot svg {
@@ -327,6 +328,13 @@ body {
   fill: var(--ink-3);
   font-size: 13.5px;
   font-variant-numeric: tabular-nums;
+}
+
+/* Names each axis: "Year" along the bottom, the unit up the side. */
+.axis-title {
+  fill: var(--ink-2);
+  font-size: 13px;
+  font-weight: 600;
 }
 
 .pole-text {
@@ -436,7 +444,7 @@ body {
 }
 
 .ranked-row > * {
-  padding: 4px 0;
+  padding: 3px 0;
 }
 
 /* Highlight state. */
@@ -495,7 +503,7 @@ body {
   position: relative;
   border-top: 1px solid var(--ink-3);
   padding-top: 6px;
-  min-height: 30px;
+  min-height: 26px;
 }
 
 /* Ticks at both ends of the scale. */
@@ -674,8 +682,7 @@ body {
   background-color: var(--track);
 }
 
-/* Opens upward: the controls sit at the bottom of the page, and .app clips
-   anything that would hang off the end of it. */
+/* Opens upward, since the controls sit at the bottom of the page. */
 .combo-list {
   position: absolute;
   bottom: calc(100% + 6px);
@@ -998,14 +1005,7 @@ body {
 
 /* ------------------------------------------------------------ responsive -- */
 
-/* Below this the page scrolls instead. */
 @media (max-height: 720px), (max-width: 1080px) {
-  .app {
-    height: auto;
-    min-height: 100%;
-    overflow: visible;
-  }
-
   .grid {
     flex: none;
   }

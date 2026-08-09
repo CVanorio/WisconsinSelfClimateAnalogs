@@ -7,8 +7,16 @@ import { unitOf } from "./format.js";
 import { yearLabel } from "./period.js";
 import * as tooltip from "./tooltip.js";
 
-// Room for the y tick labels on the left and the color key on the right.
-const MARGIN = { top: 26, right: 76, bottom: 42, left: 40 };
+// Room for the axis titles and tick labels on the left and bottom, and the
+// color key on the right.
+const MARGIN = { top: 26, right: 76, bottom: 60, left: 62 };
+
+// Baselines below the plot, and the y title's distance from the left edge.
+const DECADE_TICK_Y = 30;
+const TARGET_YEAR_Y = 30;
+const TARGET_SELECTED_Y = 41;
+const X_TITLE_Y = 54;
+const Y_TITLE_X = 13;
 
 // The chart measures its own box, so one SVG unit is one CSS pixel.
 const MIN_WIDTH = 420;
@@ -77,6 +85,7 @@ export function renderHero(host, ctx) {
   });
 
   root.appendChild(drawGrid(view));
+  root.appendChild(drawAxisTitles(view));
   appendColorKey(root, view);
   root.appendChild(drawDecadeTicks(view));
   root.appendChild(drawBestMatchBands(view));
@@ -198,6 +207,36 @@ function drawGrid({ frame, scale }) {
   return layer;
 }
 
+/** What each axis is: "Year" along the bottom, the unit up the side. */
+function drawAxisTitles({ frame, unit }) {
+  const midX = MARGIN.left + frame.plotWidth / 2;
+  const midY = MARGIN.top + frame.plotHeight / 2;
+  return append(
+    svg("g", { "aria-hidden": "true" }),
+    svg(
+      "text",
+      {
+        class: "axis-title",
+        x: midX,
+        y: MARGIN.top + frame.plotHeight + X_TITLE_Y,
+        "text-anchor": "middle",
+      },
+      "Year"
+    ),
+    svg(
+      "text",
+      {
+        class: "axis-title",
+        x: Y_TITLE_X,
+        y: midY,
+        "text-anchor": "middle",
+        transform: `rotate(-90 ${Y_TITLE_X} ${midY})`,
+      },
+      `Difference (${unit})`
+    )
+  );
+}
+
 /** The gradient strip beside the plot. Doubles as the legend. */
 function appendColorKey(root, { frame, scale, ramp, poles }) {
   const gradientId = `heroRamp${++gradientSeq}`;
@@ -261,7 +300,7 @@ function drawDecadeTicks({ frame, bands, targetX, anchorAt }) {
     layer.appendChild(
       svg(
         "text",
-        { class: "tick-text", x, y: MARGIN.top + frame.plotHeight + 30, "text-anchor": "middle" },
+        { class: "tick-text", x, y: MARGIN.top + frame.plotHeight + DECADE_TICK_Y, "text-anchor": "middle" },
         String(year)
       )
     );
@@ -353,7 +392,7 @@ function appendTargetMark(root, { doc, targetYear, frame, scale, targetX, anchor
       {
         class: "annot-text",
         x: targetX,
-        y: MARGIN.top + frame.plotHeight + 30,
+        y: MARGIN.top + frame.plotHeight + TARGET_YEAR_Y,
         "text-anchor": anchorAt(targetX),
       },
       yearLabel(doc, targetYear)
@@ -363,7 +402,7 @@ function appendTargetMark(root, { doc, targetYear, frame, scale, targetX, anchor
       {
         class: "annot-sub",
         x: targetX,
-        y: MARGIN.top + frame.plotHeight + 41,
+        y: MARGIN.top + frame.plotHeight + TARGET_SELECTED_Y,
         "text-anchor": anchorAt(targetX),
       },
       "selected"
