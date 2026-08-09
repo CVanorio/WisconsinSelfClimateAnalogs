@@ -20,7 +20,7 @@ export const TIMESCALES = [
 
 export const DEFAULT_TIMESCALE = "yearly";
 
-const BY_ID = new Map(TIMESCALES.map((t) => [t.id, t]));
+const BY_ID = new Map(TIMESCALES.map((timescale) => [timescale.id, timescale]));
 
 export function isTimescale(id) {
   return BY_ID.has(id);
@@ -54,9 +54,9 @@ export function yearLabel(doc, year) {
  * which season it is.
  */
 export function periodLabel(doc, year) {
-  const t = timescaleOf(doc?.meta?.timeType);
-  if (t.id === "yearly") return String(year);
-  return `${t.label} ${yearLabel(doc, year)}`;
+  const timescale = timescaleOf(doc?.meta?.timeType);
+  if (timescale.id === "yearly") return String(year);
+  return `${timescale.label} ${yearLabel(doc, year)}`;
 }
 
 /**
@@ -64,14 +64,14 @@ export function periodLabel(doc, year) {
  * temperature", "winter temperature", "summer precipitation".
  */
 export function measurePhrase(doc, variable) {
-  const t = timescaleOf(doc?.meta?.timeType);
-  return `${t.adjective} ${variable}`;
+  const timescale = timescaleOf(doc?.meta?.timeType);
+  return `${timescale.adjective} ${variable}`;
 }
 
 /** Same thing, capitalized, for the start of a title or headline. */
 export function measurePhraseCap(doc, variable) {
-  const s = measurePhrase(doc, variable);
-  return s.charAt(0).toUpperCase() + s.slice(1);
+  const phrase = measurePhrase(doc, variable);
+  return phrase.charAt(0).toUpperCase() + phrase.slice(1);
 }
 
 /**
@@ -87,7 +87,7 @@ const MONTH_NAMES = {
 export function periodMonthsPhrase(doc) {
   const months = doc?.meta?.periodMonths;
   if (!months || !months.length) return "January through December";
-  const names = months.map((m) => MONTH_NAMES[m] || m);
+  const names = months.map((month) => MONTH_NAMES[month] || month);
   if (spansBoundary(doc)) return `${names[0]} of the previous year, ${names[1]} and ${names[2]}`;
   return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 }

@@ -18,15 +18,15 @@ export function targetFor(doc, year) {
 
 /** Actual measured value for a year, from the single source of truth. */
 export function valueFor(doc, year, variable) {
-  const s = doc.meta.series[String(year)];
-  return s ? s[variable] : undefined;
+  const series = doc.meta.series[String(year)];
+  return series ? series[variable] : undefined;
 }
 
 /** The 12 monthly values (Jan..Dec) for a year. */
 export function monthsFor(doc, year, variable) {
-  const s = doc.meta.series[String(year)];
-  if (!s) return null;
-  return variable === "temperature" ? s.temperatureMonths : s.precipitationMonths;
+  const series = doc.meta.series[String(year)];
+  if (!series) return null;
+  return variable === "temperature" ? series.temperatureMonths : series.precipitationMonths;
 }
 
 /** Every target year available, ascending. */
@@ -42,7 +42,7 @@ export function targetYears(doc) {
  */
 export function bestMatches(target, variable) {
   return target.analogs
-    .filter((a) => a[variable].rank === 1)
+    .filter((analog) => analog[variable].rank === 1)
     .sort((a, b) => a.year - b.year);
 }
 
@@ -59,7 +59,7 @@ export function bestMatches(target, variable) {
  */
 export function topMatches(target, variable, limit = 6) {
   return target.analogs
-    .filter((a) => a[variable].rank <= limit)
+    .filter((analog) => analog[variable].rank <= limit)
     .sort((a, b) => a[variable].rank - b[variable].rank || b.year - a.year)
     .slice(0, limit);
 }
@@ -70,12 +70,18 @@ export function topMatches(target, variable, limit = 6) {
  * limit is still a tie, and the UI has to be able to say so.
  */
 export function rankTieCount(target, variable, rank) {
-  return target.analogs.reduce((n, a) => n + (a[variable].rank === rank ? 1 : 0), 0);
+  return target.analogs.reduce(
+    (count, analog) => count + (analog[variable].rank === rank ? 1 : 0),
+    0
+  );
 }
 
 /** Largest |diff| in a set of analog records. */
 export function maxAbsDiff(analogs, variable) {
-  return analogs.reduce((m, a) => Math.max(m, Math.abs(a[variable].diff)), 0);
+  return analogs.reduce(
+    (largest, analog) => Math.max(largest, Math.abs(analog[variable].diff)),
+    0
+  );
 }
 
 /**
@@ -101,12 +107,12 @@ export function maxAbsDiff(analogs, variable) {
 export function similarityRows(target, variable, limit = 6) {
   const top = topMatches(target, variable, limit);
   const scale = maxAbsDiff(target.analogs, variable);
-  return top.map((a) => ({
-    year: a.year,
-    rank: a[variable].rank,
-    diff: a[variable].diff,
-    fill: scale > 0 ? 1 - Math.abs(a[variable].diff) / scale : 1,
-    isBest: a[variable].rank === 1,
+  return top.map((analog) => ({
+    year: analog.year,
+    rank: analog[variable].rank,
+    diff: analog[variable].diff,
+    fill: scale > 0 ? 1 - Math.abs(analog[variable].diff) / scale : 1,
+    isBest: analog[variable].rank === 1,
   }));
 }
 
@@ -121,10 +127,10 @@ export function anomalyVsNormal(doc, year, variable) {
  * turn a document into rows, so an export or a table would start here.
  */
 export function flatRows(doc, target, variable) {
-  return target.analogs.map((a) => ({
-    year: a.year,
-    value: valueFor(doc, a.year, variable),
-    diff: a[variable].diff,
-    rank: a[variable].rank,
+  return target.analogs.map((analog) => ({
+    year: analog.year,
+    value: valueFor(doc, analog.year, variable),
+    diff: analog[variable].diff,
+    rank: analog[variable].rank,
   }));
 }

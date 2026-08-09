@@ -51,7 +51,7 @@ export function slugFor(county) {
 export function loadCounty(county, timescale) {
   const file = fileNameFor(county, timescale);
   if (!cache.has(file)) {
-    const p = fetchJson(`data/${file}`)
+    const pending = fetchJson(`data/${file}`)
       .then((doc) => {
         resolved.add(file);
         return doc;
@@ -60,7 +60,7 @@ export function loadCounty(county, timescale) {
         cache.delete(file); // cache the data, never the failure
         throw err;
       });
-    cache.set(file, p);
+    cache.set(file, pending);
   }
   return cache.get(file);
 }
@@ -74,8 +74,8 @@ export function isLoaded(county, timescale) {
 }
 
 function fetchJson(url) {
-  return fetch(url).then((res) => {
-    if (!res.ok) throw new Error(`${res.status} ${res.statusText} for ${url}`);
-    return res.json();
+  return fetch(url).then((response) => {
+    if (!response.ok) throw new Error(`${response.status} ${response.statusText} for ${url}`);
+    return response.json();
   });
 }

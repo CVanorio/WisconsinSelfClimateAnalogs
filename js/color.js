@@ -5,26 +5,35 @@
 // orange to blue comes out dirty brown halfway. Oklab keeps the midpoint
 // looking like a midpoint.
 
+/** "#C2410C" -> [r, g, b], each 0..1. */
 function hexToRgb(hex) {
-  const h = hex.replace("#", "");
+  const digits = hex.replace("#", "");
   return [
-    parseInt(h.slice(0, 2), 16) / 255,
-    parseInt(h.slice(2, 4), 16) / 255,
-    parseInt(h.slice(4, 6), 16) / 255,
+    parseInt(digits.slice(0, 2), 16) / 255,
+    parseInt(digits.slice(2, 4), 16) / 255,
+    parseInt(digits.slice(4, 6), 16) / 255,
   ];
 }
 
+/** [r, g, b] each 0..1 -> "#c2410c", clamping anything out of gamut. */
 function rgbToHex([r, g, b]) {
-  const c = (v) =>
-    Math.max(0, Math.min(255, Math.round(v * 255)))
+  const toByte = (channel) =>
+    Math.max(0, Math.min(255, Math.round(channel * 255)))
       .toString(16)
       .padStart(2, "0");
-  return `#${c(r)}${c(g)}${c(b)}`;
+  return `#${toByte(r)}${toByte(g)}${toByte(b)}`;
 }
 
-const toLinear = (c) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
-const toSrgb = (c) => (c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055);
+// Undo and redo the sRGB transfer function. Mixing has to happen on linear
+// light; averaging the gamma-encoded values directly is what darkens midpoints.
+const toLinear = (channel) =>
+  channel <= 0.04045 ? channel / 12.92 : Math.pow((channel + 0.055) / 1.055, 2.4);
+const toSrgb = (channel) =>
+  channel <= 0.0031308 ? 12.92 * channel : 1.055 * Math.pow(channel, 1 / 2.4) - 0.055;
 
+// The matrices below are Oklab's published constants. `l`, `m` and `s` are the
+// long/medium/short cone responses the space is built on -- standard names in
+// the literature, so they stay as they are.
 function srgbToOklab(rgb) {
   const [r, g, b] = rgb.map(toLinear);
   const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
@@ -73,7 +82,7 @@ export function diverging(lowHex, midHex, highHex, gamma = 0.62) {
 /** Evenly spaced stops across a ramp, for an SVG <linearGradient>. */
 export function rampStops(ramp, steps = 11) {
   return Array.from({ length: steps }, (_, i) => {
-    const f = i / (steps - 1); // 0..1 across the strip
-    return { offset: f, color: ramp(f * 2 - 1) };
+    const offset = i / (steps - 1); // 0..1 across the strip
+    return { offset, color: ramp(offset * 2 - 1) }; // ramp wants -1..1
   });
 }

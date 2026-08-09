@@ -87,22 +87,26 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 
 /** An SVG element with its attributes set. Skips null/undefined values. */
 export function svg(tag, attrs = {}, text) {
-  const el = document.createElementNS(SVG_NS, tag);
-  for (const [k, v] of Object.entries(attrs)) {
-    if (v !== null && v !== undefined) el.setAttribute(k, String(v));
+  const node = document.createElementNS(SVG_NS, tag);
+  for (const [name, value] of Object.entries(attrs)) {
+    if (value !== null && value !== undefined) node.setAttribute(name, String(value));
   }
-  if (text !== undefined) el.textContent = text;
-  return el;
+  if (text !== undefined) node.textContent = text;
+  return node;
 }
 
 /** Append several children at once, ignoring falsy ones. Returns the parent. */
 export function append(parent, ...children) {
-  for (const c of children) if (c) parent.appendChild(c);
+  for (const child of children) if (child) parent.appendChild(child);
   return parent;
 }
 
-/** Maps [d0,d1] onto [r0,r1]. A zero-width domain lands on the range's middle. */
-export function linearScale(d0, d1, r0, r1) {
-  const span = d1 - d0;
-  return (v) => (span === 0 ? (r0 + r1) / 2 : r0 + ((v - d0) / span) * (r1 - r0));
+/**
+ * Maps the domain [domainMin, domainMax] onto the range [rangeMin, rangeMax].
+ * A zero-width domain would divide by zero, so it lands on the range's middle.
+ */
+export function linearScale(domainMin, domainMax, rangeMin, rangeMax) {
+  const span = domainMax - domainMin;
+  if (span === 0) return () => (rangeMin + rangeMax) / 2;
+  return (value) => rangeMin + ((value - domainMin) / span) * (rangeMax - rangeMin);
 }

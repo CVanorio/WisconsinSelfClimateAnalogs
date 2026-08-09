@@ -37,15 +37,21 @@ function roundToTwo(n) {
  * 1, 2, 3 would be wrong.
  */
 function competitionRanks(entries) {
-  const sorted = [...entries].sort((a, b) => a.mag - b.mag);
+  const sorted = [...entries].sort((a, b) => a.magnitude - b.magnitude);
   const ranks = new Map();
-  let prevMag = null;
-  let prevRank = 0;
-  sorted.forEach((e, i) => {
-    const rank = prevMag !== null && e.mag === prevMag ? prevRank : i + 1;
-    ranks.set(e.year, rank);
-    prevMag = e.mag;
-    prevRank = rank;
+  let previousMagnitude = null;
+  let previousRank = 0;
+
+  sorted.forEach((entry, index) => {
+    // Equal magnitude reuses the rank above it; anything else takes its own
+    // position, which is what makes the next rank skip past the tie.
+    const rank =
+      previousMagnitude !== null && entry.magnitude === previousMagnitude
+        ? previousRank
+        : index + 1;
+    ranks.set(entry.year, rank);
+    previousMagnitude = entry.magnitude;
+    previousRank = rank;
   });
   return ranks;
 }
@@ -68,21 +74,22 @@ export function expandTargets(doc) {
   const targets = {};
 
   for (const targetYear of years) {
-    const base = series[String(targetYear)];
+    const target = series[String(targetYear)];
 
-    // Year-ascending, which the hero chart's x-axis depends on.
+    // Year-ascending, which the hero chart's x-axis depends on. The target year
+    // is left out: compared to itself it is a trivial zero.
     const analogs = years
-      .filter((y) => y !== targetYear)
-      .map((y) => ({ year: y }));
+      .filter((year) => year !== targetYear)
+      .map((year) => ({ year }));
 
     for (const variable of VARIABLES) {
-      const entries = analogs.map((a) => {
-        const diff = roundToTwo(series[String(a.year)][variable] - base[variable]);
-        return { year: a.year, diff, mag: Math.abs(diff) };
+      const entries = analogs.map((analog) => {
+        const diff = roundToTwo(series[String(analog.year)][variable] - target[variable]);
+        return { year: analog.year, diff, magnitude: Math.abs(diff) };
       });
       const ranks = competitionRanks(entries);
-      entries.forEach((e, i) => {
-        analogs[i][variable] = { diff: e.diff, rank: ranks.get(e.year) };
+      entries.forEach((entry, index) => {
+        analogs[index][variable] = { diff: entry.diff, rank: ranks.get(entry.year) };
       });
     }
 
