@@ -21,6 +21,10 @@
   /* Page accent. Never a data hue. */
   --accent: #002fa3;
 
+  /* One chevron for every dropdown, so the select and the comboboxes match
+     each other on any browser rather than each drawing their own. */
+  --chevron: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'><path d='M1 1l4 4 4-4' fill='none' stroke='%23414A52' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+
   --radius: 8px;
   --shadow: 0 1px 2px rgba(16, 24, 32, 0.07), 0 6px 19px rgba(16, 24, 32, 0.085);
 
@@ -209,7 +213,7 @@ body {
   border-radius: 50%;
   border: 1px solid var(--line);
   color: var(--ink-2);
-  font-size: 11px;
+  font-size: 12px;
   font-style: normal;
   font-weight: 700;
   line-height: 15px;
@@ -346,6 +350,13 @@ body {
 .annot-text--muted {
   fill: var(--ink-2);
   font-weight: 500;
+}
+
+/* The second line of the selected-year mark, under the year itself. */
+.annot-sub {
+  fill: var(--ink-2);
+  font-size: 12.5px;
+  font-weight: 600;
 }
 
 /* Hover targets, not buttons. */
@@ -509,7 +520,7 @@ body {
 .r-axis-end {
   position: absolute;
   top: 6px;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.25;
   color: var(--ink-2);
   white-space: nowrap;
@@ -602,18 +613,138 @@ body {
 }
 
 .control select {
+  appearance: none;
+  font: inherit;
+  font-size: 15px;
+  color: var(--ink);
+  background: var(--surface) var(--chevron) no-repeat right 11px center;
+  background-size: 10px 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 7px 32px 7px 11px;
+  min-width: 190px;
+  cursor: pointer;
+}
+
+/* A text box with a dropdown: press the arrow for the whole list, or type to
+   narrow it. See js/combobox.js. */
+.combo {
+  position: relative;
+  display: inline-flex;
+}
+
+.combo-input {
   font: inherit;
   font-size: 15px;
   color: var(--ink);
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  padding: 7px 11px;
-  min-width: 190px;
+  /* Right padding clears the arrow, which sits inside the box. */
+  padding: 7px 32px 7px 11px;
+  width: 100%;
+}
+
+.combo--county {
+  min-width: 210px;
+}
+
+.combo--year {
+  width: 118px;
+}
+
+.combo--year .combo-input {
+  font-variant-numeric: tabular-nums;
+}
+
+.combo-toggle {
+  position: absolute;
+  right: 1px;
+  top: 1px;
+  bottom: 1px;
+  width: 30px;
+  border: 0;
+  border-radius: 0 var(--radius) var(--radius) 0;
+  background: transparent var(--chevron) no-repeat center;
+  background-size: 10px 6px;
   cursor: pointer;
 }
 
+.combo-toggle:hover {
+  background-color: var(--track);
+}
+
+/* Opens upward: the controls sit at the bottom of the page, and .app clips
+   anything that would hang off the end of it. */
+.combo-list {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 40;
+  max-height: 320px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: 0 10px 32px rgba(16, 24, 32, 0.2);
+}
+
+.combo-list[hidden] {
+  display: none;
+}
+
+.combo-option {
+  padding: 6px 10px;
+  border-radius: 5px;
+  font-size: 15px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.combo-option.is-active {
+  background: var(--track);
+}
+
+.combo-option[aria-selected="true"] {
+  font-weight: 600;
+}
+
+/* The year box, flanked by the step buttons. */
+.year-picker {
+  display: flex;
+  gap: 6px;
+}
+
+.step {
+  flex: none;
+  width: 34px;
+  font: inherit;
+  font-size: 18px;
+  line-height: 1;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.step:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.step:disabled {
+  color: var(--ink-3);
+  opacity: 0.4;
+  cursor: default;
+}
+
 .control select:focus-visible,
+.combo-input:focus-visible,
+.step:focus-visible,
 .segmented button:focus-visible,
 .link-button:focus-visible,
 .button:focus-visible {
@@ -655,7 +786,7 @@ body {
 .notes {
   flex: none;
   margin-top: 8px;
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.45;
   color: var(--ink-2);
   max-width: none;

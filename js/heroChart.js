@@ -38,8 +38,8 @@ const BAND_GAP_RATIO = 0.18;
 const EDGE_INSET = 26;
 
 // Rendered label widths. Keep in step with .annot-text / .tick-text in the CSS.
-const TARGET_LABEL_W = 112; // "1973 · selected" at 14px semibold
-const TICK_HALF_W = 20; //     half a four-digit year at 13px
+const TARGET_LABEL_W = 62; // the wider line of the mark: "1979–80", or "selected"
+const TICK_HALF_W = 20; //   half a four-digit year at 13px
 
 // Width of the best-match column, as a multiple of the band.
 const BEST_BAND_RATIO = 3.2;
@@ -347,6 +347,7 @@ function appendTargetMark(root, { doc, targetYear, frame, scale, targetX, anchor
       stroke: COLORS.surface, // a surface ring, so the dot survives the bars
       "stroke-width": 2,
     }),
+    // On two lines, so the mark is only as wide as the year itself.
     svg(
       "text",
       {
@@ -355,7 +356,17 @@ function appendTargetMark(root, { doc, targetYear, frame, scale, targetX, anchor
         y: MARGIN.top + frame.plotHeight + 30,
         "text-anchor": anchorAt(targetX),
       },
-      `${yearLabel(doc, targetYear)} · selected`
+      yearLabel(doc, targetYear)
+    ),
+    svg(
+      "text",
+      {
+        class: "annot-sub",
+        x: targetX,
+        y: MARGIN.top + frame.plotHeight + 41,
+        "text-anchor": anchorAt(targetX),
+      },
+      "selected"
     )
   );
 }

@@ -69,8 +69,21 @@
 
       <div class="controls" role="group" aria-label="Dashboard filters">
         <div class="control">
-          <label for="county-select">County</label>
-          <select id="county-select"></select>
+          <label for="county-input">County</label>
+          <div class="combo combo--county">
+            <input
+              id="county-input"
+              class="combo-input"
+              role="combobox"
+              aria-expanded="false"
+              aria-autocomplete="list"
+              aria-controls="county-list"
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <button type="button" class="combo-toggle" id="county-toggle" tabindex="-1" aria-label="Show all counties"></button>
+            <ul class="combo-list" id="county-list" role="listbox" aria-label="County" hidden></ul>
+          </div>
         </div>
 
         <div class="control">
@@ -79,8 +92,26 @@
         </div>
 
         <div class="control">
-          <label for="year-select">Year</label>
-          <select id="year-select"></select>
+          <label for="year-input">Year</label>
+          <div class="year-picker">
+            <button type="button" class="step" id="year-prev" aria-label="Earlier year">−</button>
+            <div class="combo combo--year">
+              <input
+                id="year-input"
+                class="combo-input"
+                role="combobox"
+                aria-expanded="false"
+                aria-autocomplete="list"
+                aria-controls="year-list"
+                inputmode="numeric"
+                autocomplete="off"
+                spellcheck="false"
+              />
+              <button type="button" class="combo-toggle" id="year-toggle" tabindex="-1" aria-label="Show all years"></button>
+              <ul class="combo-list" id="year-list" role="listbox" aria-label="Year" hidden></ul>
+            </div>
+            <button type="button" class="step" id="year-next" aria-label="Later year">+</button>
+          </div>
         </div>
 
         <div class="control">

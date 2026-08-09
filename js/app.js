@@ -13,6 +13,7 @@ import {
 import { renderHero } from "./heroChart.js";
 import { renderRanked, ROW_LIMIT } from "./rankedChart.js";
 import { renderPosition } from "./positionChart.js";
+import { createCombobox } from "./combobox.js";
 import * as tooltip from "./tooltip.js";
 
 const dom = {
@@ -24,9 +25,15 @@ const dom = {
   rankedSub: document.getElementById("ranked-sub"),
   position: document.getElementById("position"),
   positionSub: document.getElementById("position-sub"),
-  countySelect: document.getElementById("county-select"),
+  countyInput: document.getElementById("county-input"),
+  countyToggle: document.getElementById("county-toggle"),
+  countyList: document.getElementById("county-list"),
   timescaleSelect: document.getElementById("timescale-select"),
-  yearSelect: document.getElementById("year-select"),
+  yearInput: document.getElementById("year-input"),
+  yearToggle: document.getElementById("year-toggle"),
+  yearList: document.getElementById("year-list"),
+  yearPrev: document.getElementById("year-prev"),
+  yearNext: document.getElementById("year-next"),
   segmented: document.querySelector(".segmented"),
   about: document.getElementById("about"),
   aboutOpen: document.getElementById("about-open"),
@@ -49,9 +56,41 @@ const state = {
 // From data/index.json, filled in before the first render.
 let counties = [];
 
+// Target years for the loaded document, ascending. What the step buttons walk.
+let years = [];
+
 function countyByFips(fips) {
   return counties.find((county) => county.fips === fips) || counties[0];
 }
+
+/** "Dane County" -> "Dane". */
+function countyName(county) {
+  return county.name.replace(/ County$/, "");
+}
+
+/** Dashes are folded together: winter labels use an en dash, nobody types one. */
+function foldDashes(text) {
+  return text.trim().toLowerCase().replace(/[‐-―]/g, "-");
+}
+
+const countyCombo = createCombobox({
+  input: dom.countyInput,
+  toggle: dom.countyToggle,
+  list: dom.countyList,
+  onPick: (fips) => {
+    tooltip.hide();
+    state.fips = fips;
+    loadCurrent();
+  },
+});
+
+const yearCombo = createCombobox({
+  input: dom.yearInput,
+  toggle: dom.yearToggle,
+  list: dom.yearList,
+  normalize: foldDashes,
+  onPick: selectYear,
+});
 
 /** What the charts need to draw the current selection. */
 function currentContext() {
@@ -91,11 +130,11 @@ function writeUrl({ replace = false } = {}) {
 
 /* -------------------------------------------------------------- controls -- */
 
-function buildCountySelect() {
-  dom.countySelect.replaceChildren(
-    ...counties.map((county) => new Option(county.name.replace(/ County$/, ""), county.fips))
+function buildCountyPicker() {
+  countyCombo.setOptions(
+    counties.map((county) => ({ value: county.fips, label: countyName(county) })),
+    state.fips
   );
-  dom.countySelect.value = state.fips;
 }
 
 function buildTimescaleSelect() {
@@ -106,14 +145,37 @@ function buildTimescaleSelect() {
 }
 
 /** Year options, newest first. The range differs per timescale. */
-function buildYearSelect(doc) {
-  const years = targetYears(doc).reverse();
-  dom.yearSelect.replaceChildren(
-    ...years.map((year) => new Option(yearLabel(doc, year), String(year)))
-  );
+function buildYearPicker(doc) {
+  years = targetYears(doc);
   // Keep the year across a timescale change when the new range still has it.
-  if (!years.includes(state.year)) state.year = years[0];
-  dom.yearSelect.value = String(state.year);
+  if (!years.includes(state.year)) state.year = years[years.length - 1];
+
+  yearCombo.setOptions(
+    [...years].reverse().map((year) => ({ value: year, label: yearLabel(doc, year) })),
+    state.year
+  );
+  syncYearPicker();
+}
+
+/** Show the current year and grey out a step button at the end of the range. */
+function syncYearPicker() {
+  yearCombo.setValue(state.year);
+  dom.yearPrev.disabled = state.year <= years[0];
+  dom.yearNext.disabled = state.year >= years[years.length - 1];
+}
+
+/** Move `delta` places through the years available for this timescale. */
+function stepYear(delta) {
+  const next = years[years.indexOf(state.year) + delta];
+  if (next !== undefined) selectYear(next);
+}
+
+function selectYear(year) {
+  tooltip.hide();
+  state.year = year;
+  syncYearPicker();
+  render();
+  writeUrl();
 }
 
 function syncSegmented() {
@@ -204,7 +266,7 @@ async function loadCurrent({ pushUrl = true } = {}) {
     const doc = await loadCounty(county, state.timescale);
     if (token !== loadToken) return; // a newer selection won the race
     state.doc = doc;
-    buildYearSelect(doc);
+    buildYearPicker(doc);
     render();
     writeUrl({ replace: !pushUrl });
   } catch (err) {
@@ -241,24 +303,14 @@ function selectMeasure(measure) {
 }
 
 function wireControls() {
-  dom.countySelect.addEventListener("change", () => {
-    tooltip.hide();
-    state.fips = dom.countySelect.value;
-    loadCurrent();
-  });
-
   dom.timescaleSelect.addEventListener("change", () => {
     tooltip.hide();
     state.timescale = dom.timescaleSelect.value;
     loadCurrent();
   });
 
-  dom.yearSelect.addEventListener("change", () => {
-    tooltip.hide();
-    state.year = Number(dom.yearSelect.value);
-    render();
-    writeUrl();
-  });
+  dom.yearPrev.addEventListener("click", () => stepYear(-1));
+  dom.yearNext.addEventListener("click", () => stepYear(1));
 
   dom.segmented.addEventListener("click", (e) => {
     const button = e.target.closest("button[data-variable]");
@@ -280,7 +332,7 @@ function wireControls() {
 
   window.addEventListener("popstate", () => {
     readUrl();
-    dom.countySelect.value = state.fips;
+    countyCombo.setValue(state.fips);
     dom.timescaleSelect.value = state.timescale;
     syncSegmented();
     loadCurrent({ pushUrl: false });
@@ -337,7 +389,7 @@ function boot() {
     .then((index) => {
       counties = index.counties.slice().sort((a, b) => a.name.localeCompare(b.name));
       readUrl(); // needs `counties` to validate the county in the URL
-      buildCountySelect();
+      buildCountyPicker();
       buildTimescaleSelect();
       syncSegmented();
       return loadCurrent({ pushUrl: false });
