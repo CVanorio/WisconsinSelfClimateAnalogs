@@ -176,12 +176,15 @@ export function renderPosition(host, ctx, subEl) {
   host.appendChild(root);
 
   // General, never selection-specific -- this hangs off a title that can be
-  // hovered at any time. This year's numbers are in the marker's tooltip.
+  // hovered at any time. This year's numbers are in the marker's tooltip. The
+  // normals window comes from the document rather than being typed out, so the
+  // copy can't drift from the data if the window ever moves.
   if (subEl) {
+    const [from, to] = doc.meta.normalsWindow;
     subEl.textContent =
-      "The line runs from the county's record low to its record high. The mark crossing it is " +
-      "the 1991 to 2020 average, placed where it actually falls rather than at the midpoint. " +
-      "The dot is the selected year. Hover the dot for details.";
+      "The line runs from the county's record low to its record high. The mark crossing it " +
+      `shows the climatology normal (the average across ${from} to ${to}). ` +
+      "The dot is the selected year. Hover over the dot for details.";
   }
 }
 

@@ -130,17 +130,17 @@
 
         <h3>Introduction to Climate Analogs</h3>
         <p>
-          A climate analog is a period of time that has similar climatic conditions to a target
-          period of time. Identifying these analogs helps us understand how the climate of an area
-          compares to its own past, aiding in planning and adaptation for agriculture, water
-          resources, and urban development.
+          A climate analog is a geographical area that has similar climatic conditions to a target
+          geographical area, but may be separated in time or location. Identifying these analogs
+          helps us understand how the climate of an area compares to the past, aiding in planning and
+          adaptation for agriculture, water resources, and urban development.
         </p>
         <p>
           This dashboard uses <strong>self-analogs</strong>. Every comparison is made within a single
           Wisconsin county. Rather than finding another county with a similar climate, we find the
           years in the selected county's own record that are most similar to a selected year. Each of
-          Wisconsin's 72 counties is compared only to itself, and comparisons can be made for the
-          full year or for a single season.
+          Wisconsin's 72 counties is compared to itself, and comparisons can be made for the full
+          year or for a specific season across over 130 years of data.
         </p>
 
         <h3>Why It Matters</h3>
@@ -170,16 +170,16 @@
         </p>
         <p>
           For our analysis, we focused on the county-scale temperature and precipitation files within
-          this dataset, limited to the 72 counties in Wisconsin. A period is included only when all
-          of its months are available for both variables, so a season is included as soon as its own
-          months are complete.
+          this dataset, limited to the 72 counties in Wisconsin. A time period is included only when
+          all of its months are available for both variables, so a season is included as soon as the
+          data for the months within that season are available.
         </p>
 
         <h3>Target and Analog Years</h3>
         <ul>
           <li>
-            <strong>Target Year:</strong> The year, county and time frame selected by the user. Its
-            value is the baseline that all other years are compared against.
+            <strong>Target Year:</strong> The year, county, and time frame is selected by the user.
+            Its value is the baseline that all other years are compared against.
           </li>
           <li>
             <strong>Analog Years:</strong> All other complete years in that same county and time
@@ -190,8 +190,8 @@
 
         <h3>Time Frames</h3>
         <p>
-          Comparisons can be made over the full calendar year or over a single season. The season is
-          selected by the user, and every chart is then calculated from that season's months alone.
+          Comparisons can be made over the annual average or over a single season's average. When
+          comparing seasons, the averages from only the selected season for each year are used.
         </p>
         <ul>
           <li><strong>Annual:</strong> January through December.</li>
@@ -208,54 +208,33 @@
         <p>
           The range of available years differs by time frame, because a period is only included once
           all of its months exist. Winter begins in 1896 rather than 1895, since December 1894 is
-          not in the record. Winter and spring also extend further forward than summer and fall,
-          because their months are complete earlier in the calendar.
-        </p>
-
-        <h3>Climate Variables</h3>
-        <p>
-          Each period's value is calculated from its monthly values: twelve months for a year, and
-          three months for a season.
+          not in the record.
         </p>
         <ul>
-          <li>
-            <strong>Temperature:</strong> The average annual temperature, in degrees Fahrenheit.
-          </li>
-          <li><strong>Precipitation:</strong> The total annual precipitation, in inches.</li>
+          <li><strong>Temperature:</strong> The average temperature, in degrees Fahrenheit.</li>
+          <li><strong>Precipitation:</strong> The total precipitation, in inches.</li>
         </ul>
         <p>
-          Temperature and precipitation are analyzed independently and are not combined. A period
-          can be the closest temperature match and a poor precipitation match at the same time.
-          Combining degrees with inches would require normalizing both into standard deviations,
-          which is more difficult to interpret, so the dashboard allows the user to switch between
-          them instead.
+          Different years can be the closest temperature match and a poor precipitation match at the
+          same time.
         </p>
 
         <h3>Algorithms</h3>
         <p>
-          <strong>Data Collection:</strong> Monthly climate data is sourced from NOAA. This data is
-          parsed to extract values for Wisconsin counties, and a value is computed for each county,
-          year and time frame. Climate normal values are calculated by averaging those values over
-          the years 1991 to 2020, and record low and record high values are taken from the full
-          record. Normals and records are calculated separately for each time frame, so a summer
-          normal is not an annual normal, and the comparison to normal chart uses the endpoints
+          <strong>Data Collection:</strong> This data is parsed to extract values for Wisconsin
+          counties, and a value is computed for each county, year, and time frame. Climate normal
+          values are calculated by averaging those values over the years 1991 to 2020, and record low
+          and record high values are taken from the full record. Normals and records are calculated
+          separately for each time frame, and the comparison to normal chart uses the endpoints
           belonging to the selected time frame.
         </p>
+        <p><strong>Difference Calculation:</strong></p>
         <p>
-          <strong>Difference Calculation:</strong> Because both years in a comparison come from the
-          same county and the same variable, no standardization is required. The difference is
-          calculated as:
+          <code class="code-inline">Difference = Analog Year Value - Target Year Value</code>
         </p>
-        <ul>
-          <li>
-            <code class="code-inline">Difference = Analog Year Value - Target Year Value</code>
-          </li>
-        </ul>
         <p>
-          The result keeps its sign and its original units. A negative temperature difference means
-          the analog year was cooler than the selected year, and a positive difference means it was
-          warmer. Differences are described from the analog year's perspective, so a value of 0.04 °F
-          cooler describes the analog year rather than the selected year.
+          A negative temperature difference means the analog year was cooler than the selected year,
+          and a positive difference means it was warmer.
         </p>
         <p>
           <strong>Ranking:</strong> Analog years are ranked by the absolute value of the difference,
@@ -263,19 +242,17 @@
           cooler are equally close matches.
         </p>
         <p>
-          <strong>Ties:</strong> Ranks use competition ranking. Years that are equally close share a
+          <strong>Ties:</strong> We use competition ranking. Years that are equally close share a
           rank, and the next rank skips accordingly, so a sequence such as <code>1, 1, 3</code> means
           two years tied for closest. Ties are common in this dataset, so there is often more than
-          one best match. They are more common in the seasonal time frames than in the annual one,
-          because an average of three months has less resolution than an average of twelve. When a
-          tie extends past the sixth row of the closest matches chart, the more recent years are the
-          ones displayed.
+          one best match. When a tie extends past the sixth row of the closest matches chart, the
+          more recent years are the ones displayed.
         </p>
         <p>
-          <strong>Selection:</strong> The main chart displays every analog year in the record. The
-          closest matches chart displays the six best. The comparison to normal chart places the
-          selected year on a scale from the county's record low to its record high, with the 1991 to
-          2020 average marked at its position on that scale.
+          <strong>Figures:</strong> The main chart displays every analog year in the record. The
+          closest matches chart displays the six best matches. The comparison to normal chart places
+          the selected year on a scale from the county's record low to its record high, with the 1991
+          to 2020 average marked at its position on that scale.
         </p>
 
         <h3>Credits</h3>
@@ -288,13 +265,6 @@
           <a href="https://climatology.nelson.wisc.edu/" target="_blank" rel="noopener noreferrer"
             >Wisconsin State Climatology Office</a
           >.
-        </p>
-
-        <h3>Contact</h3>
-        <p>
-          For questions about this project, please click
-          <a href="mailto:stclim@aos.wisc.edu">here</a> to email the Wisconsin State Climatology
-          Office.
         </p>
       </div>
       <form method="dialog" class="about-close">

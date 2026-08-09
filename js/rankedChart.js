@@ -21,7 +21,10 @@ import * as tooltip from "./tooltip.js";
 // Always six rows -- that's what fits the card at the shortest viewport the
 // one-screen layout targets. A tie straddling rank 6 gets cut, keeping the more
 // recent years.
-const ROW_LIMIT = 6;
+//
+// Exported because the card title counts these rows out loud ("Top 6 matches").
+// The explainer below spells the same number as a word.
+export const ROW_LIMIT = 6;
 
 const AXIS_SPACER_TEXT = "0000"; // see buildAxis()
 
@@ -56,13 +59,15 @@ export function renderRanked(host, ctx, subEl) {
   // nothing about the current selection -- it hangs off a title you can hover
   // at any time, so selection-specific copy would go stale. That's tooltip work.
   //
-  // Nothing printed about truncation either. A row that survived a cut tie
-  // still says "Tied for Nth closest" on hover, and the hero chart highlights
-  // every rank-1 year no matter what this list shows.
+  // The tie sentence is the one piece of small print worth carrying: the list
+  // really can drop a year exactly as close as one it shows, and a reader
+  // comparing this card against the hero chart's highlights would otherwise be
+  // left to wonder why the counts disagree.
   if (subEl) {
     subEl.textContent =
       "The six years closest to the selected year. A longer bar is a closer match, and a " +
-      "full bar would be exact. Hover a row for its difference and rank.";
+      "full bar would be exact. Hover over a row for its difference and rank. Only the top six " +
+      "are shown; where a tie would push the list past six, the more recent years are kept.";
   }
 }
 

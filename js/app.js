@@ -15,7 +15,7 @@ import {
   yearLabel,
 } from "./period.js";
 import { renderHero } from "./heroChart.js";
-import { renderRanked } from "./rankedChart.js";
+import { renderRanked, ROW_LIMIT } from "./rankedChart.js";
 import { renderPosition } from "./positionChart.js";
 import * as tooltip from "./tooltip.js";
 
@@ -163,10 +163,10 @@ function fillSlot(name, value) {
 function setTitles(doc) {
   const year = yearLabel(doc, state.year);
   const titles = {
-    // "Differences", not "compared to" -- the bars are a subtraction.
-    hero: `Yearly differences from ${year}`,
-    ranked: "Closest matches",
-    position: "Compared to normal",
+    hero: `How each year compares to ${year}`,
+    // Counted from the chart's own limit, so the two can't drift apart.
+    ranked: `Top ${ROW_LIMIT} matches`,
+    position: `${year} compared to normal`,
   };
   for (const node of document.querySelectorAll(".card-title-text")) {
     node.textContent = titles[node.dataset.title];
@@ -203,7 +203,7 @@ function renderHeadline(doc) {
   // would go stale the moment the selection changes -- that lives in tooltips.
   dom.heroSub.textContent =
     "Each bar is one year's value minus the selected year's. Above the line is warmer or " +
-    "wetter, below is cooler or drier. Hover a bar for its value and difference.";
+    "wetter, below is cooler or drier. Hover over a bar for its value and difference.";
 }
 
 /* ---------------------------------------------------------------- render -- */

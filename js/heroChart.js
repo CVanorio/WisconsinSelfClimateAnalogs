@@ -101,7 +101,7 @@ export function renderHero(host, ctx) {
     role: "img",
     "aria-label":
       `Difference from ${yearLabel(view.doc, view.targetYear)} for each of the ${view.analogs.length} other ` +
-      `years in ${view.doc.county.name}'s record, in ${view.unit}. Hover or focus a bar for its value.`,
+      `years in ${view.doc.county.name}'s record, in ${view.unit}. Hover over or focus a bar for its value.`,
   });
 
   root.appendChild(drawGrid(view));
